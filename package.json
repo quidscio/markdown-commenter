@@ -1,0 +1,182 @@
+{
+  "name": "markdown-commenter",
+  "displayName": "Markdown Review",
+  "description": "Persistent inline Markdown highlights and review comments.",
+  "version": "0.1.1",
+  "publisher": "local",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.143.0"
+  },
+  "main": "./out/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "compile": "tsc --noEmit && node scripts/build.cjs",
+    "test": "npm run compile && node --test test/unit.cjs",
+    "test:gate": "npm run compile && node --test test/preview.cjs",
+    "test:integration": "npm run compile && node scripts/run-integration.cjs",
+    "notices": "node scripts/notices.cjs",
+    "package": "npm run compile && npm run notices && vsce package --allow-missing-repository --no-rewrite-relative-links --no-dependencies",
+    "test:package": "node scripts/check-package.cjs",
+    "test:installed": "node scripts/run-integration.cjs --installed"
+  },
+  "dependencies": {
+    "entities": "6.0.1",
+    "mdast-util-from-markdown": "2.0.3",
+    "mdast-util-gfm": "3.1.0",
+    "micromark-extension-gfm": "3.0.0",
+    "parse5": "7.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/vscode": "1.110.0",
+    "@vscode/vsce": "4.0.0",
+    "adm-zip": "0.5.16",
+    "esbuild": "0.28.2",
+    "markdown-it": "14.1.0",
+    "prettier": "^3.6.2",
+    "typescript": "5.9.3"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "title": "Markdown Review: Add Comment",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.addComment"
+      },
+      {
+        "title": "Markdown Review: Highlight Selection",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.highlightSelection"
+      },
+      {
+        "title": "Markdown Review: Highlight and Comment",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.highlightAndComment"
+      },
+      {
+        "title": "Markdown Review: Edit Comment",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.editComment"
+      },
+      {
+        "title": "Markdown Review: Remove Comment",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.removeComment"
+      },
+      {
+        "title": "Markdown Review: Remove Highlight",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.removeHighlight"
+      },
+      {
+        "title": "Markdown Review: Remove Both",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.removeBoth"
+      },
+      {
+        "title": "Markdown Review: Navigate Reviews",
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.navigateReviews"
+      },
+      {
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "title": "Markdown Review: Show Actions",
+        "command": "markdownReview.showActions"
+      }
+    ],
+    "submenus": [
+      {
+        "label": "Markdown Review",
+        "id": "markdownReview.menu"
+      }
+    ],
+    "keybindings": [
+      {
+        "when": "editorLangId == markdown && editorTextFocus && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "key": "ctrl+alt+j",
+        "command": "markdownReview.showActions"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "group": "navigation@90",
+          "when": "editorLangId == markdown",
+          "submenu": "markdownReview.menu"
+        }
+      ],
+      "markdownReview.menu": [
+        {
+          "group": "review@0",
+          "command": "markdownReview.addComment"
+        },
+        {
+          "group": "review@1",
+          "command": "markdownReview.highlightSelection"
+        },
+        {
+          "group": "review@2",
+          "command": "markdownReview.highlightAndComment"
+        },
+        {
+          "group": "review@3",
+          "command": "markdownReview.editComment"
+        },
+        {
+          "group": "review@4",
+          "command": "markdownReview.removeComment"
+        },
+        {
+          "group": "review@5",
+          "command": "markdownReview.removeHighlight"
+        },
+        {
+          "group": "review@6",
+          "command": "markdownReview.removeBoth"
+        },
+        {
+          "group": "review@7",
+          "command": "markdownReview.navigateReviews"
+        }
+      ]
+    },
+    "markdown.previewStyles": [
+      "./media/preview.css"
+    ],
+    "configuration": {
+      "title": "Markdown Review",
+      "properties": {
+        "markdownReview.enabled": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true
+        },
+        "markdownReview.authorLabel": {
+          "type": "string",
+          "minLength": 1,
+          "scope": "resource",
+          "default": "RMH"
+        },
+        "markdownReview.debug": {
+          "default": false,
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "date": "2026-11-29",
+  "profile": "Default",
+  "bundleSha256": "6FE97BEAE4967DBC4416DF08AE3E42F7D94522634AE08E4B17225062AA439102",
+  "installedBundleMatchesBuild": true,
+  "version": "0.1.1",
+  "releaseStatus": "Windows candidate; prior platform gates remain incomplete",
+  "normalWindowActivation": "Verified 0.1.1 in fresh Default-profile window: Ctrl+Alt+J opens menu, Add preserves selected phrase, Apply creates review, next menu offers Edit/Remove, Edit loads existing note",
+  "vsixSha256": "5860F4639821619533ACD44B5035FADC0998DE3D2EA51AB3DE6877E2F25287A1",
+  "change": "Ctrl+Alt+J opens contextual action menu",
+  "extension": "local.markdown-commenter"
+}

@@ -1,0 +1,19 @@
+{
+  "observed": [
+    "Isolated installed context submenu opened",
+    "Highlight and Comment preserved selected phrase",
+    "Literal note input and Apply inserted annotation",
+    "Built-in dark preview rendered highlight and literal comment",
+    "Default profile Ctrl+Alt+J C opened note input",
+    "Default profile Apply inserted combined annotation"
+  ],
+  "finalBundleSha256": "857ED0B026A8881E7A4C7B1BD9F840D49190DD629251DF4F4B1DF8EFFFAFE378",
+  "date": "2026-11-29",
+  "limitations": [
+    "Final focus-restoration fix verified through packaged API tests; not repeated through native UI",
+    "Linux, WSL remote-window and VS Code minimum-version gates incomplete",
+    "Full UI lifecycle, high-contrast and coexistence matrix incomplete"
+  ],
+  "fixture": ".test-runtime/installed/ui-fixture.md",
+  "tester": "Codex computer-use"
+}

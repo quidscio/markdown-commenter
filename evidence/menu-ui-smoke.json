@@ -1,0 +1,15 @@
+{
+  "fixture": ".test-runtime/menu-smoke.md",
+  "date": "2026-11-29",
+  "profile": "Default",
+  "untested": "Full platform matrix and legacy document-specific parsing remain as documented",
+  "version": "0.1.1",
+  "checks": [
+    "Ctrl+Alt+J alone opens visible action list",
+    "Selected prose offers Add Comment and Highlight",
+    "Enter opens multiline note input preserving selected phrase",
+    "Apply creates annotation",
+    "Ctrl+Alt+J on annotation offers Edit and Remove actions",
+    "Edit Comment loads decoded existing note"
+  ]
+}

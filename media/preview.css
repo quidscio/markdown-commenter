@@ -1,0 +1,4 @@
+span[data-rmh-version="1"][data-rmh-role="comment"] { white-space: pre-wrap; color: #9b4900 !important; }
+.vscode-dark span[data-rmh-role="comment"] { color: #ffbb77 !important; }
+.vscode-high-contrast span[data-rmh-role="comment"] { color: var(--vscode-editor-foreground) !important; border: 1px solid currentColor; }
+mark[data-rmh-role="highlight"] { background: var(--vscode-editor-findMatchHighlightBackground, #ffe58a); color: inherit; outline: 1px solid var(--vscode-editor-findMatchHighlightBorder, #b08000); }

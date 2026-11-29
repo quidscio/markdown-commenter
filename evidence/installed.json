@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "version": "1.148.0",
+  "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter\\.test-runtime\\installed-0.1.1\\extensions\\local.markdown-commenter-0.1.1",
+  "checks": [
+    "activation",
+    "9 commands",
+    "highlight",
+    "undo",
+    "redo",
+    "removeBoth",
+    "unsaved text preservation",
+    "context-menu URI argument regression",
+    "independent owned and legacy removal with undo/redo",
+    "built-in Ctrl+Alt+J prefix conflict audit"
+  ]
+}
