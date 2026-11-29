@@ -9,9 +9,11 @@ import {
   removal,
   Review,
   encode,
+  compactConversion,
 } from "./annotations";
 const names = [
   "showActions",
+  "convertToCompact",
   "addComment",
   "highlightSelection",
   "highlightAndComment",
@@ -159,7 +161,8 @@ export function activate(ctx: v.ExtensionContext) {
         );
         const picked = await v.window.showQuickPick(items, {
           title: "Markdown Review",
-          placeHolder: "Choose an action — type Add, Edit, Remove, or Find",
+          placeHolder:
+            "Choose an action — type Add, Edit, Remove, Find, or Convert",
           matchOnDescription: true,
         });
         if (!picked) return;
@@ -227,7 +230,16 @@ export function activate(ctx: v.ExtensionContext) {
       const a = d.offsetAt(editor.selection.start),
         b = d.offsetAt(editor.selection.end);
       let edits: { start: number; end: number; text: string }[] = [];
-      if (
+      if (name === "convertToCompact") {
+        const conversion = compactConversion(text);
+        if (!conversion.count) {
+          void v.window.showInformationMessage(
+            "No version 1 reviews to convert. Compact reviews and legacy snippets are unchanged.",
+          );
+          return;
+        }
+        edits = conversion.edits;
+      } else if (
         ["addComment", "highlightSelection", "highlightAndComment"].includes(
           name,
         )
@@ -247,7 +259,13 @@ export function activate(ctx: v.ExtensionContext) {
           {
             start: a,
             end: b,
-            text: wrap(text.slice(a, b), note, author, name !== "addComment"),
+            text: wrap(
+              text.slice(a, b),
+              note,
+              author,
+              name !== "addComment",
+              text,
+            ),
           },
         ];
       } else {
@@ -281,7 +299,7 @@ export function activate(ctx: v.ExtensionContext) {
                   ">[RMH: " +
                   encode(note.replace(/\r\n?/g, "\n")) +
                   "]</span>"
-                : comment(note, p.author, p.id || randomUUID()),
+                : comment(note, p.author, p.id, p.format as 1 | 2, p.separator),
             },
           ];
         } else edits = removal(text, r, name);

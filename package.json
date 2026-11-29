@@ -2,7 +2,7 @@
   "name": "markdown-commenter",
   "displayName": "Markdown Review",
   "description": "Persistent inline Markdown highlights and review comments.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "local",
   "private": true,
   "license": "MIT",
@@ -97,6 +97,11 @@
         "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
         "title": "Markdown Review: Show Actions",
         "command": "markdownReview.showActions"
+      },
+      {
+        "enablement": "editorLangId == markdown && !editorReadonly && isWorkspaceTrusted && config.markdownReview.enabled",
+        "command": "markdownReview.convertToCompact",
+        "title": "Markdown Review: Convert Reviews in This File to Compact Format"
       }
     ],
     "submenus": [
@@ -152,6 +157,10 @@
         {
           "group": "review@7",
           "command": "markdownReview.navigateReviews"
+        },
+        {
+          "group": "conversion@1",
+          "command": "markdownReview.convertToCompact"
         }
       ]
     },

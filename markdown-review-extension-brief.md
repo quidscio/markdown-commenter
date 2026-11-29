@@ -702,6 +702,38 @@ committing, or publishing. Marketplace or remote-repository publication requires
 explicit authorization. Existing authorization in a later task remains effective;
 do not request it again merely because this document describes a boundary.
 
+## Compact format amendment — 2026-11-29
+
+This amendment supersedes the version 1 serialization requirements for new reviews.
+The current project root is `C:\q\arc\projects\vscode\markdown-commenter`.
+Deployment continues to follow the private local VSIX model of markdown-link-repair.
+
+New reviews use `<mark data-rmh2="a7f39c12">passage</mark>` and an adjacent
+`<span data-rmh2="a7f39c12"> [RMH: note]</span>`. Generate an eight-character
+lowercase hexadecimal ID that does not occur in the current document. Element
+names identify roles; the data attribute identifies the storage version. Store
+the author in the bracketed note, escaping delimiter characters so parsing is
+unambiguous. Escape HTML/Markdown syntax and autolink triggers, retain ordinary
+punctuation and Unicode, and decode entities exactly once. Keep paragraph/table
+behavior and logical multiline notes. Supply styles once through preview CSS.
+
+Continue reading, editing, navigating and removing version 1 and supported legacy
+annotations. Editing preserves the existing format. Provide **Convert Reviews in
+This File to Compact Format** in the Command Palette, right-click menu and
+Ctrl+Alt+J action menu (the latter when version 1 reviews exist). Convert recognized
+version 1 occurrences only, with distinct IDs for copied occurrences. Preserve
+highlighted source, decoded note text, authors, line endings and unrelated text.
+Leave legacy, compact, malformed, future-version and code-example content untouched.
+Apply the entire conversion as one undoable edit, check document version, never
+save automatically, and make rerunning it a no-op. Downgrade guidance must state
+that older releases cannot manage version 2 markup.
+
+Test old/new editing and independent removal, exact conversion invariants, single
+undo/redo, duplicate IDs, literal entities, punctuation, author delimiters, multiline
+notes, tables, code exclusion and repeated conversion. Verify the packaged code in
+VS Code, increment the extension version, inspect the VSIX, install into the user's
+Default profile when authorized, and record hashes and actual compatibility limits.
+
 ## Official implementation references
 
 Consult current documentation when implementing. Verify APIs against the declared

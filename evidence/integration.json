@@ -4,7 +4,7 @@
   "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter",
   "checks": [
     "activation",
-    "8 commands",
+    "10 commands",
     "highlight",
     "undo",
     "redo",
@@ -12,6 +12,7 @@
     "unsaved text preservation",
     "context-menu URI argument regression",
     "independent owned and legacy removal with undo/redo",
-    "built-in Ctrl+Alt+J prefix conflict audit"
+    "built-in Ctrl+Alt+J prefix conflict audit",
+    "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets"
   ]
 }

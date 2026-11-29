@@ -71,9 +71,37 @@ export async function run() {
   await v.commands.executeCommand("markdownReview.removeBoth");
   assert.equal(doc.getText(), "Before phrase after\r\n");
   const commands = await v.commands.getCommands();
+  const original =
+    "Before\r\n\r\n" + fixtures[0] + "\r\n\r\n" + fixtures[1] + "\r\n";
+  const migrationDoc = await v.workspace.openTextDocument({
+    language: "markdown",
+    content: original,
+  });
+  await v.window.showTextDocument(migrationDoc);
+  await v.commands.executeCommand("markdownReview.convertToCompact");
+  const migrated = migrationDoc.getText();
+  assert.ok(migrated.includes("data-rmh2="));
+  assert.ok(!migrated.includes("data-rmh-version="));
+  assert.ok(
+    migrated.includes(fixtures[1]),
+    "Legacy snippet stays byte-for-byte unchanged",
+  );
+  assert.ok(migrationDoc.isDirty);
+  await v.commands.executeCommand("undo");
+  assert.equal(
+    migrationDoc.getText(),
+    original,
+    "One undo restores the entire original source",
+  );
+  await v.commands.executeCommand("redo");
+  assert.equal(
+    migrationDoc.getText(),
+    migrated,
+    "Redo restores the exact converted IDs and text",
+  );
   assert.equal(
     commands.filter((c) => c.startsWith("markdownReview.")).length,
-    9,
+    10,
   );
   fs.mkdirSync("evidence", { recursive: true });
   fs.writeFileSync(
@@ -85,7 +113,7 @@ export async function run() {
         extensionPath: ext.extensionPath,
         checks: [
           "activation",
-          "9 commands",
+          "10 commands",
           "highlight",
           "undo",
           "redo",
@@ -94,6 +122,7 @@ export async function run() {
           "context-menu URI argument regression",
           "independent owned and legacy removal with undo/redo",
           "built-in Ctrl+Alt+J prefix conflict audit",
+          "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
         ],
       },
       null,

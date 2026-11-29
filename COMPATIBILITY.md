@@ -1,5 +1,17 @@
 # Compatibility report — 2026-11-29
 
+## 0.1.2 compact format update
+
+Fourteen unit tests and two Markdown-it rendering tests pass. New coverage includes
+compact serialization, readable punctuation, author delimiters, literal entities,
+autolink-looking note text, copied IDs, exact prose/CRLF preservation, standalone
+components, repeated conversion, and excluded legacy/code/future markup.
+Windows VS Code 1.148.0 integration passes file-wide version 1 conversion,
+exact single-step undo/redo, dirty-buffer preservation, and unchanged legacy snippets,
+alongside the existing command/removal/keybinding checks. Packaged and installed
+results are recorded under evidence. Prior platform and visual coverage limits
+remain; this release is a user-authorized Windows candidate.
+
 ## 0.1.1 interaction update
 
 Ctrl+Alt+J is now a standalone binding for the context-aware action menu. The

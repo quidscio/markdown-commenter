@@ -1,6 +1,6 @@
 # Markdown Review
 
-Private VS Code extension `local.markdown-commenter`, version 0.1.1.
+Private VS Code extension `local.markdown-commenter`, version 0.1.2.
 Press **Ctrl+Alt+J** once to open the **Markdown Review** action menu.
 
 - With text selected, choose **Add Comment and Highlight**.
@@ -27,7 +27,7 @@ Select VS Code's Default profile, use **Extensions: Install from VSIX...**, and
 select the versioned VSIX in this folder. Reload if requested. Equivalent:
 
 ```powershell
-code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.1.vsix"
+code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.2.vsix"
 code --profile "Default" --list-extensions --show-versions | Select-String '^local\.markdown-commenter@'
 ```
 
@@ -57,10 +57,30 @@ does not erase content. Existing snippets and other extensions are untouched.
 
 ## Stored annotations
 
-Version 1 uses inline `mark` and `span` elements with `data-rmh-version`,
-`data-rmh-id`, and `data-rmh-role`. Comment spans also store the author. Adjacent
-matching elements form a review; copied duplicate IDs remain separate occurrences.
-Notes are entity-encoded text; logical newlines use `&#10;` and preview CSS.
+New annotations use compact version 2 storage:
+
+```html
+<mark data-rmh2="a7f39c12">Highlighted words</mark><span data-rmh2="a7f39c12"> [RMH: Why? A readable note.]</span>
+```
+
+The shared extension stylesheet supplies preview colors. Each occurrence gets a
+short ID; adjacent matching elements form a review. No repeated inline style,
+role, version, or author attributes are needed. Normal punctuation stays readable;
+HTML/Markdown delimiters are escaped and logical newlines use `&#10;`.
+Without the extension, the inline text remains readable, but other renderers need
+equivalent CSS for comment colors and multiline layout.
+
+Existing version 1 reviews remain editable/removable, and edits retain their
+original format. To convert them, open the document, press **Ctrl+Alt+J**, and choose
+**Convert Reviews in This File to Compact Format**. The Command Palette and
+right-click Markdown Review menu offer the same command. It converts all recognized
+version 1 occurrences in the active file, preserving highlighted source and decoded
+note text/author. One **Ctrl+Z** undoes the whole conversion; redo restores it.
+The command does not save the document. Already compact reviews, unversioned legacy
+snippets, code examples and unsupported markup are unchanged. Copied IDs get separate
+new IDs. The command is safe to rerun. Earlier extension releases cannot manage
+version 2 annotations; undo conversion before downgrading if needed.
+
 No sidecar, database, network service, or account is used. Unknown versions and
 malformed markup are not repaired automatically. Unambiguous orange RMH snippet
 notes can be edited/removed. Legacy highlight removal requires explicit selection

@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-29",
+  "version": "0.1.2",
+  "ctrlAltJConversionVisible": true,
+  "convertedReviews": 4,
+  "preservedNoteAuthorPassageAndUnannotatedSource": true,
+  "bytesSaved": 924,
+  "backupCreated": true,
+  "lightPreview": "Highlight, comment color, and logical multiline note verified",
+  "undoRedo": "Exact single-step undo/redo verified with source and packaged extension API integration"
+}

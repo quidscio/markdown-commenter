@@ -71,5 +71,14 @@ export function reviewActions(
     command: "navigateReviews",
     description: "Locate an existing comment or highlight",
   });
+  const old = reviews(text).filter(
+    (r) => (r.highlight || r.comment)?.format === 1,
+  ).length;
+  if (old)
+    items.push({
+      label: "Convert Reviews in This File to Compact Format",
+      command: "convertToCompact",
+      description: `${old} version 1 review(s); undo with Ctrl+Z; legacy snippets unchanged`,
+    });
   return items;
 }

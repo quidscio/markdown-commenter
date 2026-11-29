@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 — 2026-11-29
+
+New reviews use compact version 2 markup with short IDs, readable punctuation,
+and shared preview styling. Version 1 and legacy reviews remain supported.
+Added a file-wide version 1 conversion command to the action menu, Command Palette,
+and context menu. Conversion is explicit, preserves note/author/passage content,
+and supports one-step undo/redo without saving the document.
+
 ## 0.1.1 — 2026-11-29
 
 Ctrl+Alt+J now opens a visible action menu instead of waiting for a second letter.
