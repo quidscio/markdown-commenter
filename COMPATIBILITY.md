@@ -1,5 +1,32 @@
 # Compatibility report — 2026-11-29
 
+## 0.1.4 hover action repair - 2026-12-01
+
+The previous hover link captured the whole document version. A Windows VS Code
+1.148.0 regression test reproduced Remove Both failing after unrelated edits,
+while the caret action used the current document. The test failed against the
+0.1.3 implementation with the original annotation still present. This reproduces
+a concrete cause of the reported discrepancy; the user's exact edit sequence
+was not captured.
+
+Hover links now use bounded in-memory occurrence tokens and track UTF-16 offsets
+through document change events. Overlapping edits retire the token, including
+replacement with identical text. Resolution checks both the exact source and the
+currently parsed review boundaries, so code fencing and changed pairing cannot
+redirect removal. Closing a document clears its tokens; only the newest 256 hovers
+are retained. No annotation format or user document migration is involved.
+
+All 28 unit/command tests pass. Six new tests cover outside/boundary edits,
+Unicode offsets, duplicate source, overlaps, missed changes, document identity,
+closure and eviction. Windows source integration executes actual command URI
+arguments from the hover provider for v1, v2 and legacy reviews after outside
+edits, and checks caret parity and one-step undo. It also covers editor switches,
+copied occurrences, changed/deleted reviews, and newly code-fenced source.
+Existing conversion and wrapped/unwrapped viewport checks pass. Packaged-code
+and installation results are recorded under evidence; 0.1.3 evidence is retained
+under `evidence/0.1.3/`. API execution does not claim a physical hover-link click
+test in the normal user window. Linux, WSL and minimum-version checks remain open.
+
 ## 0.1.3 viewport preservation - 2026-11-30
 
 The action menu and annotation commands now restore the top visible source

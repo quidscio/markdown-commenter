@@ -2,6 +2,7 @@ import * as v from "vscode";
 import { randomUUID } from "node:crypto";
 import { reviewActions } from "./actions";
 import { preserveViewport } from "./viewport";
+import { HoverTargets } from "./hoverTargets";
 import {
   reviews,
   validateSelection,
@@ -46,6 +47,7 @@ export function activate(ctx: v.ExtensionContext) {
     after: { contentText: " 💬" },
   });
   const cache = new Map<string, { version: number; items: Review[] }>();
+  const hoverTargets = new HoverTargets();
   const get = (d: v.TextDocument) => {
     const key = d.uri.toString(),
       old = cache.get(key);
@@ -86,10 +88,20 @@ export function activate(ctx: v.ExtensionContext) {
   ctx.subscriptions.push(
     marks,
     notes,
-    v.workspace.onDidChangeTextDocument(refresh),
+    v.workspace.onDidChangeTextDocument((event) => {
+      hoverTargets.change(
+        event.document.uri.toString(),
+        event.document.version,
+        event.contentChanges,
+      );
+      refresh();
+    }),
     v.window.onDidChangeVisibleTextEditors(refresh),
     v.workspace.onDidChangeConfiguration(refresh),
-    v.workspace.onDidCloseTextDocument((d) => cache.delete(d.uri.toString())),
+    v.workspace.onDidCloseTextDocument((d) => {
+      cache.delete(d.uri.toString());
+      hoverTargets.close(d.uri.toString());
+    }),
   );
   async function input(initial: string): Promise<string | undefined> {
     return new Promise((resolve) => {
@@ -122,7 +134,12 @@ export function activate(ctx: v.ExtensionContext) {
   }
   async function run(
     name: string,
-    target?: { uri: string; version: number; start: number },
+    target?: {
+      uri: string;
+      version?: number;
+      start?: number;
+      hoverToken?: string;
+    },
     viewportTop?: v.Position,
   ) {
     try {
@@ -130,19 +147,38 @@ export function activate(ctx: v.ExtensionContext) {
       if (
         target &&
         typeof target.uri === "string" &&
-        Number.isInteger(target.version) &&
-        Number.isInteger(target.start)
+        (typeof target.hoverToken === "string" ||
+          (Number.isInteger(target.version) && Number.isInteger(target.start)))
       ) {
         const d = v.workspace.textDocuments.find(
           (d) => d.uri.toString() === target.uri,
         );
-        if (!d || d.version !== target.version)
+        if (!d)
+          throw Error("The review document was closed; reopen its hover.");
+        if (e?.document !== d) e = await v.window.showTextDocument(d);
+        let start = target.start!;
+        if (typeof target.hoverToken === "string") {
+          const tracked = hoverTargets.resolve(
+            target.hoverToken,
+            target.uri,
+            d.version,
+            d.getText(),
+          );
+          // Reparse as well: an external edit can put unchanged source inside
+          // a code fence or attach another component to the review.
+          if (
+            !tracked ||
+            !get(d).some(
+              (r) => r.start === tracked.start && r.end === tracked.end,
+            )
+          )
+            throw Error(
+              "This review changed or the hover expired; reopen its hover.",
+            );
+          start = tracked.start;
+        } else if (d.version !== target.version)
           throw Error("Document changed; reopen the review action.");
-        e = await v.window.showTextDocument(d);
-        e.selection = new v.Selection(
-          d.positionAt(target.start),
-          d.positionAt(target.start),
-        );
+        e.selection = new v.Selection(d.positionAt(start), d.positionAt(start));
       }
       if (!e || !enabled(e.document))
         throw Error(
@@ -366,6 +402,13 @@ export function activate(ctx: v.ExtensionContext) {
           enabledCommands: names.map((n) => `markdownReview.${n}`),
         };
         md.appendText(r.comment?.note || "Highlighted passage");
+        const hoverToken = hoverTargets.capture(
+          d.uri.toString(),
+          d.version,
+          r.start,
+          r.end,
+          d.getText(),
+        );
         for (const n of [
           "editComment",
           "removeComment",
@@ -373,7 +416,7 @@ export function activate(ctx: v.ExtensionContext) {
           "removeBoth",
         ])
           md.appendMarkdown(
-            ` · [${n.replace(/([A-Z])/g, " $1")}](command:markdownReview.${n}?${encodeURIComponent(JSON.stringify([{ uri: d.uri.toString(), version: d.version, start: r.start }]))})`,
+            ` | [${n.replace(/([A-Z])/g, " $1")}](command:markdownReview.${n}?${encodeURIComponent(JSON.stringify([{ uri: d.uri.toString(), hoverToken }]))})`,
           );
         return new v.Hover(md, range(d, r.start, r.end));
       },

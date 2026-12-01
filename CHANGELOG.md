@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4 - 2026-12-01
+
+Fix hover actions failing after unrelated document edits while caret actions work.
+Track the original hovered occurrence through outside edits and revalidate it
+before applying the shared action. Retire links when their review changes or is
+deleted; never select a copied occurrence or use an unrelated current caret.
+Preserve single-step undo and the existing viewport behavior.
+
 ## 0.1.3 - 2026-11-30
 
 Preserve the top visible source row across the action menu, comment input,

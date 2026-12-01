@@ -1,6 +1,6 @@
 # Markdown Review
 
-Private VS Code extension `local.markdown-commenter`, version 0.1.3.
+Private VS Code extension `local.markdown-commenter`, version 0.1.4.
 Press **Ctrl+Alt+J** once to open the **Markdown Review** action menu.
 
 - With text selected, choose **Add Comment and Highlight**.
@@ -16,6 +16,11 @@ Adding or canceling a comment restores the previous top visible source row,
 including a row within a wrapped line, instead of recentering the selection.
 Right-click actions and annotation hover links remain available. Individual commands
 can be assigned custom shortcuts through VS Code's Keyboard Shortcuts editor.
+Hover actions track the hovered occurrence through edits elsewhere in the file.
+If that review changes, is deleted, or becomes unsupported markup, reopen its
+hover. Old hover links also expire when the document closes, the extension
+reloads, or 256 newer hovers have been created. They never fall back to another
+review with a copied ID or to the current caret.
 
 Use one selection within a paragraph or table cell. Code, partial markup,
 cross-block selections and unrelated HTML contents are rejected. Settings:
@@ -29,7 +34,7 @@ Select VS Code's Default profile, use **Extensions: Install from VSIX...**, and
 select the versioned VSIX in this folder. Reload if requested. Equivalent:
 
 ```powershell
-code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.3.vsix"
+code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.4.vsix"
 code --profile "Default" --list-extensions --show-versions | Select-String '^local\.markdown-commenter@'
 ```
 

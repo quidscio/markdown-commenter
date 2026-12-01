@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "version": "1.148.0",
+  "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter",
+  "checks": [
+    "activation",
+    "10 commands",
+    "highlight",
+    "undo",
+    "redo",
+    "removeBoth",
+    "unsaved text preservation",
+    "context-menu URI argument regression",
+    "independent owned and legacy removal with undo/redo",
+    "built-in Ctrl+Alt+J prefix conflict audit",
+    "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
+    "top visible source position retained after an annotation edit in a long document",
+    "top wrapped row retained with word wrap enabled in a long document"
+  ]
+}

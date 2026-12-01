@@ -3,6 +3,7 @@ require("esbuild").buildSync({
     "src/extension.ts",
     "src/annotations.ts",
     "src/actions.ts",
+    "src/hoverTargets.ts",
     "src/integration.ts",
   ],
   bundle: true,

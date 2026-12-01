@@ -44,6 +44,106 @@ export async function run() {
     await v.commands.executeCommand("redo");
     assert.ok(!d.getText().includes("span"));
   }
+  // Execute the actual command URI returned by our hover provider. The caret
+  // deliberately points elsewhere so this cannot pass by using the menu path.
+  const hoverRemove = async (d: v.TextDocument, offset: number) => {
+    const hovers = await v.commands.executeCommand<v.Hover[]>(
+      "vscode.executeHoverProvider",
+      d.uri,
+      d.positionAt(offset),
+    );
+    const markdown = hovers
+      .flatMap((h) => h.contents)
+      .map((c) => (typeof c === "string" ? c : "value" in c ? c.value : ""))
+      .join("\n");
+    const match = /command:markdownReview\.removeBoth\?([^\s)]+)/.exec(
+      markdown,
+    );
+    assert.ok(match, "Hover must expose the Remove Both command");
+    return JSON.parse(decodeURIComponent(match[1]));
+  };
+  for (const fixture of [
+    ...fixtures,
+    '<mark data-rmh2="1234abcd">word</mark><span data-rmh2="1234abcd"> [RMH: note]</span>',
+  ]) {
+    const source = "Before\n\n" + fixture + "\n\nAfter";
+    const d = await v.workspace.openTextDocument({
+      language: "markdown",
+      content: source,
+    });
+    const editor = await v.window.showTextDocument(d);
+    const args = await hoverRemove(d, source.indexOf("<mark") + 2);
+    await editor.edit((b) => {
+      b.insert(new v.Position(0, 0), "Unrelated edit\n\n");
+      b.insert(d.positionAt(source.length), " outside review");
+    });
+    const beforeRemoval = d.getText();
+    editor.selection = new v.Selection(0, 0, 0, 0);
+    await v.commands.executeCommand("markdownReview.removeBoth", ...args);
+    assert.equal(
+      d.getText(),
+      beforeRemoval.replace(
+        fixture,
+        fixture.includes("data-rmh") ? "word" : "word ",
+      ),
+      "Hover removal survives unrelated edits and targets the hovered occurrence",
+    );
+    await v.commands.executeCommand("undo");
+    assert.equal(
+      d.getText(),
+      beforeRemoval,
+      "Hover removal is one undoable edit",
+    );
+    const caret = d.positionAt(beforeRemoval.indexOf("<mark") + 2);
+    editor.selection = new v.Selection(caret, caret);
+    await v.commands.executeCommand("markdownReview.removeBoth");
+    assert.equal(
+      d.getText(),
+      beforeRemoval.replace(
+        fixture,
+        fixture.includes("data-rmh") ? "word" : "word ",
+      ),
+      "Caret and hover paths remove exactly the same components",
+    );
+  }
+  const compact =
+    '<mark data-rmh2="1234abcd">word</mark><span data-rmh2="1234abcd"> [RMH: note]</span>';
+  for (const scenario of ["duplicate", "deleted", "changed", "code"]) {
+    const source = compact + "\n\n" + compact;
+    const d = await v.workspace.openTextDocument({
+      language: "markdown",
+      content: source,
+    });
+    const editor = await v.window.showTextDocument(d);
+    const start = source.lastIndexOf("<mark");
+    const args = await hoverRemove(d, start + 2);
+    await editor.edit((b) => {
+      if (scenario === "deleted")
+        b.delete(new v.Range(d.positionAt(start), d.positionAt(source.length)));
+      else if (scenario === "changed")
+        b.insert(d.positionAt(source.lastIndexOf("note")), "changed ");
+      else if (scenario === "code") {
+        b.insert(d.positionAt(start), "```html\n");
+        b.insert(d.positionAt(source.length), "\n```");
+      } else b.insert(new v.Position(0, 0), "Outside\n\n");
+    });
+    const beforeRemoval = d.getText();
+    // Exercise editor switching as well as rejecting an unrelated current caret.
+    const other = await v.workspace.openTextDocument({
+      language: "markdown",
+      content: "Other document",
+    });
+    await v.window.showTextDocument(other);
+    await v.commands.executeCommand("markdownReview.removeBoth", ...args);
+    assert.equal(other.getText(), "Other document");
+    assert.equal(
+      d.getText(),
+      scenario === "duplicate"
+        ? "Outside\n\n" + compact + "\n\nword"
+        : beforeRemoval,
+      `Hover occurrence safety: ${scenario}`,
+    );
+  }
   await v.commands.executeCommand(
     "workbench.action.openDefaultKeybindingsFile",
   );
@@ -206,6 +306,8 @@ export async function run() {
           "removeBoth",
           "unsaved text preservation",
           "context-menu URI argument regression",
+          "real hover command links survive unrelated edits for v1, v2 and legacy; caret parity and one-step undo",
+          "hover targets survive editor switches and distinguish copied occurrences; changed, deleted and code-fenced targets are rejected",
           "independent owned and legacy removal with undo/redo",
           "built-in Ctrl+Alt+J prefix conflict audit",
           "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",

@@ -1,24 +1,23 @@
 {
-  "date": "2026-11-30",
+  "date": "2026-12-01",
   "profile": "Default",
   "extension": "local.markdown-commenter",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "releaseStatus": "Windows candidate; Linux, WSL and minimum-version gates remain incomplete",
   "installedBundleMatchesBuild": true,
-  "bundleSha256": "20D893A438BAAFAFE44CB2A87FB02955B003EDF363A3D94110328C46336055E7",
-  "vsixSha256": "A135413B4D74CF65BFFD4FFD6573F7729C858FD6D23DC55F2B5204457861C487",
+  "bundleSha256": "D2A0669992A78BE9D2078A1E8FACE21B1DAB3A4893C30BB2C2EE7CD39C208230",
+  "vsixSha256": "79D1F462FE1CB01B0A00D5E73D1FB8E4891D18F1BDCF7A41C908FACD5A782328",
   "normalWindowActivation": "Reload required; active user window was not reloaded or edited",
-  "change": "Preserve the top visible source row through the action menu, note Apply and cancellation",
+  "change": "Track hover occurrences through unrelated edits; safely reject changed or deleted reviews",
   "tests": [
-    "22 command/unit tests including simulated note-webview lifecycle",
+    "28 unit/command tests",
     "2 renderer tests",
-    "Windows VS Code 1.148.0 source integration, including long and wrapped viewport cases",
-    "Packaged installed-code integration with the same viewport cases",
+    "Windows VS Code 1.148.0 source integration including actual hover-provider command arguments",
+    "Packaged installed-code integration with hover, undo, duplicate, code exclusion and viewport checks",
     "VSIX contents, Default-profile version and installed bundle hash"
   ],
   "limits": [
-    "Source-row restoration; no sub-row pixel or horizontal-scroll guarantee",
-    "Normal-profile comment Apply UI gesture not run",
+    "Hover command URI executed through VS Code API; physical hover click not tested",
     "Linux, WSL and minimum-version coverage incomplete"
   ]
 }
