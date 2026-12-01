@@ -2,7 +2,7 @@
   "name": "markdown-commenter",
   "displayName": "Markdown Review",
   "description": "Persistent inline Markdown highlights and review comments.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "local",
   "private": true,
   "license": "MIT",
@@ -32,7 +32,8 @@
     "notices": "node scripts/notices.cjs",
     "package": "npm run compile && npm run notices && vsce package --allow-missing-repository --no-rewrite-relative-links --no-dependencies",
     "test:package": "node scripts/check-package.cjs",
-    "test:installed": "node scripts/run-integration.cjs --installed"
+    "test:installed": "node scripts/run-integration.cjs --installed",
+    "test:packaged-headless": "node scripts/run-packaged-headless.cjs"
   },
   "dependencies": {
     "entities": "6.0.1",

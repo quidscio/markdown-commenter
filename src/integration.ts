@@ -1,6 +1,7 @@
 import * as v from "vscode";
 import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
+import * as path from "node:path";
 export async function run() {
   const ext = v.extensions.getExtension("local.markdown-commenter");
   assert.ok(ext);
@@ -60,7 +61,16 @@ export async function run() {
       markdown,
     );
     assert.ok(match, "Hover must expose the Remove Both command");
-    return JSON.parse(decodeURIComponent(match[1]));
+    // Include URI parsing and the command opener's second decode; reading the
+    // raw JSON query alone misses percent-escape corruption of file URIs.
+    const command = v.Uri.parse(
+      `command:markdownReview.removeBoth?${match[1]}`,
+    );
+    try {
+      return JSON.parse(decodeURIComponent(command.query));
+    } catch {
+      return JSON.parse(command.query);
+    }
   };
   for (const fixture of [
     ...fixtures,
@@ -106,6 +116,24 @@ export async function run() {
       "Caret and hover paths remove exactly the same components",
     );
   }
+  const fileDirectory = fs.mkdtempSync(
+    path.join(process.cwd(), ".test-runtime", "hover-file-"),
+  );
+  const filePath = path.join(fileDirectory, "review note # percent%25.md");
+  fs.writeFileSync(filePath, fixtures[0]);
+  const fileDoc = await v.workspace.openTextDocument(v.Uri.file(filePath));
+  const fileEditor = await v.window.showTextDocument(fileDoc);
+  const fileArgs = await hoverRemove(fileDoc, 2);
+  const fileEnd = fileDoc.positionAt(fileDoc.getText().length);
+  fileEditor.selection = new v.Selection(fileEnd, fileEnd);
+  await v.commands.executeCommand("markdownReview.removeBoth", ...fileArgs);
+  assert.equal(
+    fileDoc.getText(),
+    "word",
+    "File-backed hover survives the command opener's decoding",
+  );
+  await v.commands.executeCommand("undo");
+  assert.equal(fileDoc.getText(), fixtures[0]);
   const compact =
     '<mark data-rmh2="1234abcd">word</mark><span data-rmh2="1234abcd"> [RMH: note]</span>';
   for (const scenario of ["duplicate", "deleted", "changed", "code"]) {
@@ -306,6 +334,7 @@ export async function run() {
           "removeBoth",
           "unsaved text preservation",
           "context-menu URI argument regression",
+          "file-backed hover with escaped filename, URI parsing and command-opener decoding",
           "real hover command links survive unrelated edits for v1, v2 and legacy; caret parity and one-step undo",
           "hover targets survive editor switches and distinguish copied occurrences; changed, deleted and code-fenced targets are rejected",
           "independent owned and legacy removal with undo/redo",

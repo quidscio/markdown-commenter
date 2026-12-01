@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-01",
+  "version": "0.1.5",
+  "node": "22.14.0",
+  "platform": "Windows",
+  "regressionBeforeFix": {
+    "failedCases": 13,
+    "implementation": "0.1.4",
+    "symptom": "The review document was closed; reopen its hover."
+  },
+  "passed": [
+    "45 unit/command tests",
+    "2 renderer tests",
+    "TypeScript compilation",
+    "VSIX content inspection",
+    "25 packaged command-flow tests in simulated VS Code host",
+    "git diff --check"
+  ],
+  "omitted": [
+    "Real VS Code extension-host integration",
+    "Physical hover click",
+    "Installation and window reload"
+  ],
+  "omissionReason": "User requested code and automated tests only, with no computer use or changes to open windows",
+  "incomplete": [
+    "Linux desktop",
+    "WSL remote host",
+    "Minimum VS Code version"
+  ],
+  "vsixSha256": "1e4dc571254a488cbcdf69704ccf7e03c61d4c57e5545fc4a21585111d64eb3d",
+  "installed": false,
+  "sourceReport": "COMPATIBILITY.md section 0.1.5",
+  "note": "Existing top-level installation/integration evidence is historical 0.1.4, preserved under evidence/0.1.4",
+  "subsequentInstallationReport": "evidence/installation-0.1.5.json: installed later at user request; the omitted checks above describe the headless validation run"
+}

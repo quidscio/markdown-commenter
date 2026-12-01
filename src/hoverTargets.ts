@@ -66,6 +66,10 @@ export class HoverTargets {
     return { start: target.start, end: target.end };
   }
 
+  documentUri(token: string) {
+    return this.targets.get(token)?.uri;
+  }
+
   close(uri: string) {
     for (const [token, target] of this.targets)
       if (target.uri === uri) this.targets.delete(token);

@@ -1,6 +1,6 @@
 # Markdown Review
 
-Private VS Code extension `local.markdown-commenter`, version 0.1.4.
+Private VS Code extension `local.markdown-commenter`, version 0.1.5.
 Press **Ctrl+Alt+J** once to open the **Markdown Review** action menu.
 
 - With text selected, choose **Add Comment and Highlight**.
@@ -21,6 +21,8 @@ If that review changes, is deleted, or becomes unsupported markup, reopen its
 hover. Old hover links also expire when the document closes, the extension
 reloads, or 256 newer hovers have been created. They never fall back to another
 review with a copied ID or to the current caret.
+Hover links carry only an opaque token. File paths stay inside the extension so
+command-link decoding cannot change the document identity.
 
 Use one selection within a paragraph or table cell. Code, partial markup,
 cross-block selections and unrelated HTML contents are rejected. Settings:
@@ -34,7 +36,7 @@ Select VS Code's Default profile, use **Extensions: Install from VSIX...**, and
 select the versioned VSIX in this folder. Reload if requested. Equivalent:
 
 ```powershell
-code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.4.vsix"
+code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.5.vsix"
 code --profile "Default" --list-extensions --show-versions | Select-String '^local\.markdown-commenter@'
 ```
 
@@ -50,6 +52,11 @@ Node 22/npm are build tools, not runtime prerequisites. Run `npm ci`, `npm test`
 `npm run test:package`, then `npm run test:installed`. Integration runners use
 `VSCODE_EXE` when provided, otherwise the standard Windows location or `code`.
 Tests use `.test-runtime` profiles and disposable documents. No publication occurs.
+
+For verification without starting an editor, run `npm test`, `npm run test:gate`,
+`npm run package`, `npm run test:package`, and `npm run test:packaged-headless`.
+The last command exercises production code extracted from the VSIX using a
+simulated VS Code host. It does not replace real extension-host or UI testing.
 
 Increment subsequent versions with `npm version patch --no-git-tag-version`,
 update CHANGELOG.md, rerun verification, and install the generated VSIX with

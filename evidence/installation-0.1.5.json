@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-01",
+  "version": "0.1.5",
+  "extension": "local.markdown-commenter",
+  "profile": "Default",
+  "method": "VS Code CLI install-extension --force",
+  "installed": true,
+  "installedBundleMatchesTestedPackage": true,
+  "vsixSha256": "1E4DC571254A488CBCDF69704CCF7E03C61D4C57E5545FC4A21585111D64EB3D",
+  "bundleSha256": "5521A9A0C59CE104D179DB763BD204023B630C22EBE9208C61C2EFF6D97162F8",
+  "activation": "No windows opened, reloaded or controlled; activation in existing windows pending user reload",
+  "validationReport": "evidence/validation-0.1.5.json",
+  "packagedTestReport": "evidence/packaged-headless.json",
+  "limits": [
+    "Real editor integration and physical hover click not verified for 0.1.5",
+    "Linux, WSL and minimum-version checks remain incomplete"
+  ]
+}

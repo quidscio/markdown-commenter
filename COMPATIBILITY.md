@@ -1,5 +1,45 @@
 # Compatibility report — 2026-11-29
 
+## 0.1.5 hover URI transport repair - 2026-12-01
+
+Version 0.1.4 still embedded the document URI in the hover command JSON. The
+installed VS Code 1.148.0 code parses the command URI and then attempts another
+decode of its query before parsing JSON. Thus a document URI such as
+`file:///c%3A/reviews/note.md` can arrive as `file:///c:/reviews/note.md`.
+Our exact string comparison then reported an open document as closed. This also
+explains a source of the earlier, less specific "Document changed" error; the
+unrelated-edit defect fixed in 0.1.4 was real but did not cover this transport path.
+
+Provenance: inspected the locally installed `workbench.desktop.main.js` command
+opener and `extensionHostProcess.js` URI parser/converter, and compared the
+[upstream command opener](https://github.com/microsoft/vscode/blob/main/src/vs/editor/browser/services/openerService.ts)
+and [Markdown conversion](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/api/common/extHostTypeConverters.ts).
+The upstream links are moving references; the local inspection was on 2026-12-01.
+The previous integration helper decoded raw JSON once and used untitled documents,
+so it bypassed the failing path. Thirteen new headless command-flow cases failed
+against 0.1.4 with the reported closed-document message.
+
+The fix sends only the existing opaque token and resolves its document URI inside
+the extension. It retains occurrence tracking, source/range validation, and expiry.
+Unknown or malformed tokens cannot fall back to the caret. No document migration
+or annotation-format change is required.
+
+Validation for 0.1.5 is headless only at the user's request. The 45 unit/command
+tests pass, including 17 new command-flow cases for decoding, all hover actions,
+escaped Windows/POSIX/remote URI strings, token-only transport, malformed/closed
+targets and outside/overlapping edits. These URI shapes are simulated inputs, not
+Linux or WSL qualification. The two renderer tests, VSIX inspection and packaged
+command-flow results are recorded in `evidence/validation-0.1.5.json` and
+`evidence/packaged-headless.json`. The integration helper now models URI parsing
+and command-opener decoding and includes a real file with escaped filename
+characters, but that expanded editor integration has not been run.
+
+No VS Code process, UI automation, installation or window reload is used for this
+headless validation. Real editor/UI checks for 0.1.5 and the existing Linux, WSL
+and minimum-version gates remain incomplete. `evidence/0.1.4/` preserves the prior
+reports; the top-level installation and editor integration reports still describe
+the earlier release and are not 0.1.5 validation.
+
 ## 0.1.4 hover action repair - 2026-12-01
 
 The previous hover link captured the whole document version. A Windows VS Code

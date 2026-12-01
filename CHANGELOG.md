@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 - 2026-12-01
+
+Fix file-backed hover actions incorrectly reporting that an open document was
+closed. Keep document URIs inside the extension and send only an opaque token
+through command links. Add command-opener decoding regressions for all hover
+actions and a packaged-code test mode that does not launch VS Code.
+
 ## 0.1.4 - 2026-12-01
 
 Fix hover actions failing after unrelated document edits while caret actions work.

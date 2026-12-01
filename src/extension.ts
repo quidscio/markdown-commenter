@@ -135,7 +135,7 @@ export function activate(ctx: v.ExtensionContext) {
   async function run(
     name: string,
     target?: {
-      uri: string;
+      uri?: string;
       version?: number;
       start?: number;
       hoverToken?: string;
@@ -146,21 +146,38 @@ export function activate(ctx: v.ExtensionContext) {
       let e = v.window.activeTextEditor;
       if (
         target &&
-        typeof target.uri === "string" &&
-        (typeof target.hoverToken === "string" ||
-          (Number.isInteger(target.version) && Number.isInteger(target.start)))
+        typeof target === "object" &&
+        (Object.prototype.hasOwnProperty.call(target, "hoverToken") ||
+          (typeof target.uri === "string" &&
+            Number.isInteger(target.version) &&
+            Number.isInteger(target.start)))
       ) {
+        const isHover = Object.prototype.hasOwnProperty.call(
+          target,
+          "hoverToken",
+        );
+        // Keep file URIs out of command links. The command opener can decode
+        // percent escapes inside the JSON again, changing the URI's identity.
+        const uri = isHover
+          ? typeof target.hoverToken === "string"
+            ? hoverTargets.documentUri(target.hoverToken)
+            : undefined
+          : target.uri;
+        if (!uri)
+          throw Error(
+            "This review changed or the hover expired; reopen its hover.",
+          );
         const d = v.workspace.textDocuments.find(
-          (d) => d.uri.toString() === target.uri,
+          (d) => !d.isClosed && d.uri.toString() === uri,
         );
         if (!d)
           throw Error("The review document was closed; reopen its hover.");
         if (e?.document !== d) e = await v.window.showTextDocument(d);
         let start = target.start!;
-        if (typeof target.hoverToken === "string") {
+        if (isHover) {
           const tracked = hoverTargets.resolve(
-            target.hoverToken,
-            target.uri,
+            target.hoverToken!,
+            uri,
             d.version,
             d.getText(),
           );
@@ -416,7 +433,7 @@ export function activate(ctx: v.ExtensionContext) {
           "removeBoth",
         ])
           md.appendMarkdown(
-            ` | [${n.replace(/([A-Z])/g, " $1")}](command:markdownReview.${n}?${encodeURIComponent(JSON.stringify([{ uri: d.uri.toString(), hoverToken }]))})`,
+            ` | [${n.replace(/([A-Z])/g, " $1")}](command:markdownReview.${n}?${encodeURIComponent(JSON.stringify([{ hoverToken }]))})`,
           );
         return new v.Hover(md, range(d, r.start, r.end));
       },

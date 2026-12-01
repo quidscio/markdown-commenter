@@ -11,6 +11,8 @@ function host({
   cancel,
   mutate = false,
   topCharacter = 0,
+  documentUri = "file:///viewport.md",
+  initialText,
 } = {}) {
   class Position {
     constructor(line, character) {
@@ -33,13 +35,16 @@ function host({
   const visibility = new Set();
   const commands = new Map();
   const warnings = [];
-  let text = Array.from(
-    { length: 240 },
-    (_, i) => `Paragraph ${i} with phrase.\n`,
-  ).join("\n");
+  let hoverProvider;
+  const closed = new Set();
+  let text =
+    initialText ??
+    Array.from({ length: 240 }, (_, i) => `Paragraph ${i} with phrase.\n`).join(
+      "\n",
+    );
   const original = text;
   const doc = {
-    uri: { scheme: "file", toString: () => "file:///viewport.md" },
+    uri: { scheme: documentUri.split(":")[0], toString: () => documentUri },
     languageId: "markdown",
     version: 1,
     isClosed: false,
@@ -181,6 +186,21 @@ function host({
     Position,
     Range,
     Selection,
+    MarkdownString: class {
+      value = "";
+      appendText(text) {
+        this.value += text;
+      }
+      appendMarkdown(text) {
+        this.value += text;
+      }
+    },
+    Hover: class {
+      constructor(contents, range) {
+        this.contents = [contents];
+        this.range = range;
+      }
+    },
     ThemeColor: class {},
     TextEditorRevealType: { AtTop: 3 },
     ViewColumn: { Beside: -2 },
@@ -190,7 +210,10 @@ function host({
       textDocuments: [doc],
       getConfiguration: () => ({ get: (_, fallback) => fallback }),
       onDidChangeConfiguration: () => disposable,
-      onDidCloseTextDocument: () => disposable,
+      onDidCloseTextDocument(listener) {
+        closed.add(listener);
+        return { dispose: () => closed.delete(listener) };
+      },
       onDidChangeTextDocument(listener) {
         changes.add(listener);
         return { dispose: () => changes.delete(listener) };
@@ -225,12 +248,20 @@ function host({
         return disposable;
       },
     },
-    languages: { registerHoverProvider: () => disposable },
+    languages: {
+      registerHoverProvider: (_, provider) => {
+        hoverProvider = provider;
+        return disposable;
+      },
+    },
     env: {},
   };
   const module = { exports: {} };
   vm.runInNewContext(
-    fs.readFileSync(require.resolve("../out/extension"), "utf8"),
+    fs.readFileSync(
+      process.env.REVIEW_BUNDLE || require.resolve("../out/extension"),
+      "utf8",
+    ),
     {
       module,
       exports: module.exports,
@@ -249,8 +280,14 @@ function host({
     top,
     warnings,
     changes,
-    run: async (name) => {
-      await commands.get(`markdownReview.${name}`)();
+    hover: (offset) => hoverProvider.provideHover(doc, doc.positionAt(offset)),
+    close: () => {
+      doc.isClosed = true;
+      vscode.workspace.textDocuments = [];
+      for (const listener of closed) listener(doc);
+    },
+    run: async (name, args) => {
+      await commands.get(`markdownReview.${name}`)(args);
       await new Promise(setImmediate);
     },
   };
@@ -309,4 +346,119 @@ test("the action menu preserves a top position inside a wrapped source line", as
   await h.run("showActions");
   assert.deepEqual(h.editor.visibleRanges[0].start, h.top);
   assert.equal(h.warnings.length, 0);
+});
+
+// Model both decoding steps in VS Code's command-link path: URI.parse first
+// decodes the query; CommandOpener then tries decodeURIComponent before JSON.
+// Confirmed in the locally installed VS Code 1.148.0 bundle and upstream:
+// https://github.com/microsoft/vscode/blob/main/src/vs/editor/browser/services/openerService.ts
+function hoverArgument(h, action) {
+  const value = h.hover(h.doc.getText().indexOf("<mark") + 2).contents[0].value;
+  const match = new RegExp(
+    `command:markdownReview\\.${action}\\?([^\\s)]+)`,
+  ).exec(value);
+  assert.ok(match);
+  const query = decodeURIComponent(match[1]);
+  let args;
+  try {
+    args = JSON.parse(decodeURIComponent(query));
+  } catch {
+    args = JSON.parse(query);
+  }
+  return args[0];
+}
+const hoverFixture =
+  '<mark data-rmh2="1234abcd">words</mark><span data-rmh2="1234abcd"> [RMH: note]</span>';
+for (const documentUri of [
+  "file:///c%3A/reviews/note.md",
+  "file:///c%3A/review%20notes/%E6%96%87%23%2520.md",
+  "file:///home/review%20notes/note.md",
+  "vscode-remote://wsl%2Bubuntu/home/review%20notes/note.md",
+]) {
+  for (const action of ["removeBoth", "removeComment", "removeHighlight"]) {
+    test(`hover ${action} survives command-link decoding for ${documentUri}`, async () => {
+      const h = host({
+        documentUri,
+        initialText: "Before " + hoverFixture + " after",
+      });
+      const args = hoverArgument(h, action);
+      // The active caret is unrelated to the hovered review.
+      h.editor.selection = {
+        start: h.doc.positionAt(0),
+        end: h.doc.positionAt(0),
+      };
+      await h.run(action, args);
+      assert.equal(h.warnings.length, 0, h.warnings.join("\n"));
+      const expected =
+        action === "removeBoth"
+          ? "words"
+          : action === "removeComment"
+            ? '<mark data-rmh2="1234abcd">words</mark>'
+            : 'words<span data-rmh2="1234abcd"> [RMH: note]</span>';
+      assert.equal(h.doc.getText(), "Before " + expected + " after");
+    });
+  }
+}
+test("hover Edit uses the same decoded target and preserves the annotation ID", async () => {
+  const h = host({
+    documentUri: "file:///c%3A/notes.md",
+    initialText: hoverFixture,
+  });
+  await h.run("editComment", hoverArgument(h, "editComment"));
+  assert.equal(h.warnings.length, 0, h.warnings.join("\n"));
+  const review = reviews(h.doc.getText())[0];
+  assert.equal(review.comment.note, "Review note\nsecond line");
+  assert.equal(review.comment.id, "1234abcd");
+});
+
+test("hover links carry only a token; supplied URI cannot redirect the action", async () => {
+  const h = host({
+    documentUri: "file:///c%3A/notes.md",
+    initialText: hoverFixture,
+  });
+  const args = hoverArgument(h, "removeBoth");
+  assert.deepEqual(Object.keys(args), ["hoverToken"]);
+  await h.run("removeBoth", { ...args, uri: "file:///wrong.md" });
+  assert.equal(h.warnings.length, 0);
+  assert.equal(h.doc.getText(), "words");
+});
+
+test("expired and malformed hover tokens never fall back to the current caret", async () => {
+  for (const hoverToken of ["missing", "", null, 42]) {
+    const h = host({ initialText: hoverFixture });
+    h.editor.selection = {
+      start: h.doc.positionAt(3),
+      end: h.doc.positionAt(3),
+    };
+    await h.run("removeBoth", { hoverToken });
+    assert.equal(h.doc.getText(), hoverFixture);
+    assert.equal(h.warnings.length, 1);
+    assert.match(h.warnings[0], /hover expired/);
+  }
+});
+
+test("closed document retires a token and leaves source intact", async () => {
+  const h = host({ initialText: hoverFixture });
+  const args = hoverArgument(h, "removeBoth");
+  h.close();
+  await h.run("removeBoth", args);
+  assert.equal(h.doc.getText(), hoverFixture);
+  assert.equal(h.warnings.length, 1);
+});
+
+test("decoded hover token follows outside edits but rejects changes to the review", async () => {
+  for (const overlaps of [false, true]) {
+    const h = host({
+      documentUri: "file:///c%3A/notes.md",
+      initialText: "Before " + hoverFixture,
+    });
+    const args = hoverArgument(h, "removeBoth");
+    const offset = overlaps ? h.doc.getText().indexOf("words") : 0;
+    const pos = h.doc.positionAt(offset);
+    await h.editor.edit((b) => b.replace({ start: pos, end: pos }, "new "));
+    const before = h.doc.getText();
+    await h.run("removeBoth", args);
+    assert.equal(h.doc.getText(), overlaps ? before : "new Before words");
+    assert.equal(h.warnings.length, overlaps ? 1 : 0);
+  }
 });

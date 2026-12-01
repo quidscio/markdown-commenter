@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "version": "1.148.0",
+  "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter\\.test-runtime\\installed-0.1.4\\extensions\\local.markdown-commenter-0.1.4",
+  "checks": [
+    "activation",
+    "10 commands",
+    "highlight",
+    "undo",
+    "redo",
+    "removeBoth",
+    "unsaved text preservation",
+    "context-menu URI argument regression",
+    "real hover command links survive unrelated edits for v1, v2 and legacy; caret parity and one-step undo",
+    "hover targets survive editor switches and distinguish copied occurrences; changed, deleted and code-fenced targets are rejected",
+    "independent owned and legacy removal with undo/redo",
+    "built-in Ctrl+Alt+J prefix conflict audit",
+    "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
+    "top visible source position retained after an annotation edit in a long document",
+    "top wrapped row retained with word wrap enabled in a long document"
+  ]
+}
