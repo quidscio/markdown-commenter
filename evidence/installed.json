@@ -1,7 +1,7 @@
 {
   "passed": true,
   "version": "1.148.0",
-  "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter\\.test-runtime\\installed-0.1.2\\extensions\\local.markdown-commenter-0.1.2",
+  "extensionPath": "C:\\q\\arc\\projects\\vscode\\markdown-commenter\\.test-runtime\\installed-0.1.3\\extensions\\local.markdown-commenter-0.1.3",
   "checks": [
     "activation",
     "10 commands",
@@ -13,6 +13,8 @@
     "context-menu URI argument regression",
     "independent owned and legacy removal with undo/redo",
     "built-in Ctrl+Alt+J prefix conflict audit",
-    "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets"
+    "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
+    "top visible source position retained after an annotation edit in a long document",
+    "top wrapped row retained with word wrap enabled in a long document"
   ]
 }

@@ -1,6 +1,7 @@
 import * as v from "vscode";
 import { randomUUID } from "node:crypto";
 import { reviewActions } from "./actions";
+import { preserveViewport } from "./viewport";
 import {
   reviews,
   validateSelection,
@@ -122,6 +123,7 @@ export function activate(ctx: v.ExtensionContext) {
   async function run(
     name: string,
     target?: { uri: string; version: number; start: number },
+    viewportTop?: v.Position,
   ) {
     try {
       let e = v.window.activeTextEditor;
@@ -154,28 +156,31 @@ export function activate(ctx: v.ExtensionContext) {
         if (editor.selections.length !== 1)
           throw Error("Use a single caret or selection.");
         const selection = editor.selection;
+        const top = editor.visibleRanges[0]?.start;
         const items = reviewActions(
           text,
           d.offsetAt(selection.start),
           d.offsetAt(selection.end),
         );
-        const picked = await v.window.showQuickPick(items, {
-          title: "Markdown Review",
-          placeHolder:
-            "Choose an action — type Add, Edit, Remove, Find, or Convert",
-          matchOnDescription: true,
+        const picked = await preserveViewport(editor, async () => {
+          const picked = await v.window.showQuickPick(items, {
+            title: "Markdown Review",
+            placeHolder:
+              "Choose an action — type Add, Edit, Remove, Find, or Convert",
+            matchOnDescription: true,
+          });
+          if (!picked) return;
+          if (d.isClosed || d.version !== version)
+            throw Error("Document changed; press Ctrl+Alt+J again.");
+          editor.selection = selection;
+          return picked;
         });
         if (!picked) return;
         if (d.isClosed || d.version !== version)
           throw Error("Document changed; press Ctrl+Alt+J again.");
-        const restored = await v.window.showTextDocument(d, {
-          viewColumn: editor.viewColumn,
-          preserveFocus: false,
-        });
-        if (d.isClosed || d.version !== version)
-          throw Error("Document changed; press Ctrl+Alt+J again.");
-        restored.selection = selection;
-        await run(picked.command);
+        // The viewport reveal above reaches the UI asynchronously. Carry the
+        // original anchor into the action instead of reading stale visibleRanges.
+        await run(picked.command, undefined, top);
         return;
       }
       if (name === "navigateReviews") {
@@ -227,105 +232,115 @@ export function activate(ctx: v.ExtensionContext) {
       }
       if (editor.selections.length !== 1)
         throw Error("Use a single caret or selection.");
-      const a = d.offsetAt(editor.selection.start),
-        b = d.offsetAt(editor.selection.end);
-      let edits: { start: number; end: number; text: string }[] = [];
-      if (name === "convertToCompact") {
-        const conversion = compactConversion(text);
-        if (!conversion.count) {
-          void v.window.showInformationMessage(
-            "No version 1 reviews to convert. Compact reviews and legacy snippets are unchanged.",
-          );
-          return;
-        }
-        edits = conversion.edits;
-      } else if (
-        ["addComment", "highlightSelection", "highlightAndComment"].includes(
-          name,
-        )
-      ) {
-        if (name === "addComment" && a !== b)
-          throw Error("Use Highlight and Comment for a selection.");
-        if (name !== "addComment" && a === b)
-          throw Error("Select a phrase first.");
-        validateSelection(text, a, b);
-        const note =
-          name === "highlightSelection" ? undefined : await input("");
-        if (name !== "highlightSelection" && note === undefined) return;
-        const author = v.workspace
-          .getConfiguration("markdownReview", d.uri)
-          .get("authorLabel", "RMH");
-        edits = [
-          {
-            start: a,
-            end: b,
-            text: wrap(
-              text.slice(a, b),
-              note,
-              author,
-              name !== "addComment",
-              text,
-            ),
-          },
-        ];
-      } else {
-        const matches = get(d).filter((r) => a >= r.start && a < r.end);
-        if (matches.length !== 1)
-          throw Error(
-            "No existing review was found at the caret. Press Ctrl+Alt+J to add a comment or choose Find Reviews in This File.",
-          );
-        const r = matches[0];
-        if (r.highlight?.legacy && !r.comment) {
-          if (a !== r.highlight.start || b !== r.highlight.end)
+      await preserveViewport(
+        editor,
+        async () => {
+          const a = d.offsetAt(editor.selection.start),
+            b = d.offsetAt(editor.selection.end);
+          let edits: { start: number; end: number; text: string }[] = [];
+          if (name === "convertToCompact") {
+            const conversion = compactConversion(text);
+            if (!conversion.count) {
+              void v.window.showInformationMessage(
+                "No version 1 reviews to convert. Compact reviews and legacy snippets are unchanged.",
+              );
+              return;
+            }
+            edits = conversion.edits;
+          } else if (
+            [
+              "addComment",
+              "highlightSelection",
+              "highlightAndComment",
+            ].includes(name)
+          ) {
+            if (name === "addComment" && a !== b)
+              throw Error("Use Highlight and Comment for a selection.");
+            if (name !== "addComment" && a === b)
+              throw Error("Select a phrase first.");
+            validateSelection(text, a, b);
+            const note =
+              name === "highlightSelection" ? undefined : await input("");
+            if (name !== "highlightSelection" && note === undefined) return;
+            const author = v.workspace
+              .getConfiguration("markdownReview", d.uri)
+              .get("authorLabel", "RMH");
+            edits = [
+              {
+                start: a,
+                end: b,
+                text: wrap(
+                  text.slice(a, b),
+                  note,
+                  author,
+                  name !== "addComment",
+                  text,
+                ),
+              },
+            ];
+          } else {
+            const matches = get(d).filter((r) => a >= r.start && a < r.end);
+            if (matches.length !== 1)
+              throw Error(
+                "No existing review was found at the caret. Press Ctrl+Alt+J to add a comment or choose Find Reviews in This File.",
+              );
+            const r = matches[0];
+            if (r.highlight?.legacy && !r.comment) {
+              if (a !== r.highlight.start || b !== r.highlight.end)
+                throw Error(
+                  "Select the entire legacy mark explicitly before removing it.",
+                );
+            }
+            if (name === "editComment") {
+              if (!r.comment) throw Error("This review has no comment.");
+              const note = await input(r.comment.note);
+              if (note === undefined) return;
+              const p = r.comment;
+              edits = [
+                {
+                  start: p.start,
+                  end: p.end,
+                  text: p.legacy
+                    ? "<" +
+                      "span style=" +
+                      String.fromCharCode(34) +
+                      "color: #c06000;" +
+                      String.fromCharCode(34) +
+                      ">[RMH: " +
+                      encode(note.replace(/\r\n?/g, "\n")) +
+                      "]</span>"
+                    : comment(
+                        note,
+                        p.author,
+                        p.id,
+                        p.format as 1 | 2,
+                        p.separator,
+                      ),
+                },
+              ];
+            } else edits = removal(text, r, name);
+            if (!edits.length)
+              throw Error("That review component is already absent.");
+          }
+          if (d.isClosed || d.version !== version || !enabled(d))
             throw Error(
-              "Select the entire legacy mark explicitly before removing it.",
+              "Document changed while the action was open; retry the action.",
             );
-        }
-        if (name === "editComment") {
-          if (!r.comment) throw Error("This review has no comment.");
-          const note = await input(r.comment.note);
-          if (note === undefined) return;
-          const p = r.comment;
-          edits = [
-            {
-              start: p.start,
-              end: p.end,
-              text: p.legacy
-                ? "<" +
-                  "span style=" +
-                  String.fromCharCode(34) +
-                  "color: #c06000;" +
-                  String.fromCharCode(34) +
-                  ">[RMH: " +
-                  encode(note.replace(/\r\n?/g, "\n")) +
-                  "]</span>"
-                : comment(note, p.author, p.id, p.format as 1 | 2, p.separator),
+          const ok = await editor.edit(
+            (builder) => {
+              for (const edit of edits)
+                builder.replace(range(d, edit.start, edit.end), edit.text);
             },
-          ];
-        } else edits = removal(text, r, name);
-        if (!edits.length)
-          throw Error("That review component is already absent.");
-      }
-      if (d.isClosed || d.version !== version || !enabled(d))
-        throw Error(
-          "Document changed while the action was open; retry the action.",
-        );
-      const ok = await editor.edit(
-        (builder) => {
-          for (const edit of edits)
-            builder.replace(range(d, edit.start, edit.end), edit.text);
+            { undoStopBefore: true, undoStopAfter: true },
+          );
+          if (!ok)
+            throw Error(
+              "The document could not be edited. Check whether it is read-only.",
+            );
+          refresh();
         },
-        { undoStopBefore: true, undoStopAfter: true },
+        viewportTop,
       );
-      if (!ok)
-        throw Error(
-          "The document could not be edited. Check whether it is read-only.",
-        );
-      await v.window.showTextDocument(d, {
-        viewColumn: editor.viewColumn,
-        preserveFocus: false,
-      });
-      refresh();
     } catch (err) {
       void v.window.showWarningMessage(
         `Markdown Review: ${err instanceof Error ? err.message : String(err)}`,

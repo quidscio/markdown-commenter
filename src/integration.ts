@@ -103,6 +103,92 @@ export async function run() {
     commands.filter((c) => c.startsWith("markdownReview.")).length,
     10,
   );
+  const longDoc = await v.workspace.openTextDocument({
+    language: "markdown",
+    content: Array.from(
+      { length: 240 },
+      (_, i) => `Paragraph ${i} with phrase.\n`,
+    ).join("\n"),
+  });
+  const longEditor = await v.window.showTextDocument(longDoc);
+  longEditor.selection = new v.Selection(290, 19, 290, 25);
+  const top = new v.Position(260, 0);
+  const waitForTop = async () => {
+    const deadline = Date.now() + 3000;
+    while (
+      !longEditor.visibleRanges[0]?.start.isEqual(top) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(
+      longEditor.visibleRanges[0]?.start.isEqual(top),
+      `Expected top ${top.line}; got ${longEditor.visibleRanges[0]?.start.line}`,
+    );
+  };
+  await v.commands.executeCommand("editorScroll", {
+    to: "up",
+    by: "line",
+    value: longDoc.lineCount,
+    revealCursor: false,
+  });
+  await v.commands.executeCommand("editorScroll", {
+    to: "down",
+    by: "line",
+    value: top.line,
+    revealCursor: false,
+  });
+  await waitForTop();
+  await v.commands.executeCommand("markdownReview.highlightSelection");
+  assert.ok(longDoc.getText().includes(">phrase</mark>"));
+  await waitForTop();
+  // Give later layout/refocus notifications time to arrive before asserting again.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.ok(longEditor.visibleRanges[0]?.start.isEqual(top));
+  // These settings belong to the runner's disposable profile, not the user's.
+  await v.workspace
+    .getConfiguration("editor")
+    .update("wordWrap", "on", v.ConfigurationTarget.Global);
+  const wrappedDoc = await v.workspace.openTextDocument({
+    language: "markdown",
+    content: Array.from(
+      { length: 120 },
+      (_, i) =>
+        `Paragraph ${i} with phrase. ${"More prose to wrap. ".repeat(60)}\n`,
+    ).join("\n"),
+  });
+  const wrappedEditor = await v.window.showTextDocument(wrappedDoc);
+  wrappedEditor.selection = new v.Selection(150, 18, 150, 24);
+  const wrappedTarget = new v.Position(120, 800);
+  wrappedEditor.revealRange(
+    new v.Range(wrappedTarget, wrappedTarget),
+    v.TextEditorRevealType.AtTop,
+  );
+  const layoutDeadline = Date.now() + 3000;
+  while (
+    (wrappedEditor.visibleRanges[0]?.start.line !== 120 ||
+      !wrappedEditor.visibleRanges[0]?.start.character) &&
+    Date.now() < layoutDeadline
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  const wrappedTop = wrappedEditor.visibleRanges[0]?.start;
+  assert.ok(
+    wrappedTop && wrappedTop.line === 120 && wrappedTop.character > 0,
+    "Wrapped viewport must start inside a source line",
+  );
+  await v.commands.executeCommand("markdownReview.highlightSelection");
+  const restoreDeadline = Date.now() + 3000;
+  while (
+    !wrappedEditor.visibleRanges[0]?.start.isEqual(wrappedTop) &&
+    Date.now() < restoreDeadline
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.ok(
+    wrappedEditor.visibleRanges[0]?.start.isEqual(wrappedTop),
+    "Wrapped source row stays at the top after editing",
+  );
   fs.mkdirSync("evidence", { recursive: true });
   fs.writeFileSync(
     process.env.REVIEW_RESULT!,
@@ -123,6 +209,8 @@ export async function run() {
           "independent owned and legacy removal with undo/redo",
           "built-in Ctrl+Alt+J prefix conflict audit",
           "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
+          "top visible source position retained after an annotation edit in a long document",
+          "top wrapped row retained with word wrap enabled in a long document",
         ],
       },
       null,

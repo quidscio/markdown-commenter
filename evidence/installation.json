@@ -1,19 +1,24 @@
 {
-  "date": "2026-11-29",
+  "date": "2026-11-30",
   "profile": "Default",
   "extension": "local.markdown-commenter",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "releaseStatus": "Windows candidate; Linux, WSL and minimum-version gates remain incomplete",
   "installedBundleMatchesBuild": true,
-  "bundleSha256": "A5C6BF1ED9E4ECBFE00D6C6DA85F197FA15F25E301870EBF76301CFE96A9762F",
-  "vsixSha256": "02d34abc1f3d49993d551ee14f78a654e5896c818ba6be2484a2602554784f77",
-  "normalWindowActivation": "Reloaded normal Default-profile window; Ctrl+Alt+J showed conversion for four v1 reviews; conversion succeeded, compact source decorations and light built-in preview colors/multiline note verified",
-  "change": "Compact v2 annotations and explicit file-wide undoable conversion",
+  "bundleSha256": "20D893A438BAAFAFE44CB2A87FB02955B003EDF363A3D94110328C46336055E7",
+  "vsixSha256": "A135413B4D74CF65BFFD4FFD6573F7729C858FD6D23DC55F2B5204457861C487",
+  "normalWindowActivation": "Reload required; active user window was not reloaded or edited",
+  "change": "Preserve the top visible source row through the action menu, note Apply and cancellation",
   "tests": [
-    "14 unit tests",
+    "22 command/unit tests including simulated note-webview lifecycle",
     "2 renderer tests",
-    "Windows VS Code 1.148.0 source integration",
-    "Packaged installed-code integration including exact single undo/redo",
-    "VSIX contents and installed bundle hash"
+    "Windows VS Code 1.148.0 source integration, including long and wrapped viewport cases",
+    "Packaged installed-code integration with the same viewport cases",
+    "VSIX contents, Default-profile version and installed bundle hash"
+  ],
+  "limits": [
+    "Source-row restoration; no sub-row pixel or horizontal-scroll guarantee",
+    "Normal-profile comment Apply UI gesture not run",
+    "Linux, WSL and minimum-version coverage incomplete"
   ]
 }

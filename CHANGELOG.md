@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 - 2026-11-30
+
+Preserve the top visible source row across the action menu, comment input,
+Apply, and cancellation, including word-wrapped rows. Keep the existing
+selection and undo behavior. Track document changes above the viewport and
+retain the changed-document guard. Explicit review navigation still navigates.
+
 ## 0.1.2 — 2026-11-29
 
 New reviews use compact version 2 markup with short IDs, readable punctuation,

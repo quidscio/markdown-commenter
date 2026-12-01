@@ -1,5 +1,31 @@
 # Compatibility report — 2026-11-29
 
+## 0.1.3 viewport preservation - 2026-11-30
+
+The action menu and annotation commands now restore the top visible source
+position after refocusing the editor or closing the side-pane note input.
+The prior flow restored the selection but did not restore the viewport.
+VS Code's `revealRange(AtTop)` also reserves cursor/sticky-scroll context above
+its target; a Windows integration check exposed a five-line offset with the
+default configuration. Restoration therefore uses `editorScroll` without
+revealing or moving the caret, then advances through wrapped rows if necessary.
+
+All 22 command/unit tests and both rendering tests pass. Eight new command-flow
+tests exercise direct and action-menu comments, caret and selected-text input,
+menu/note cancellation, asynchronous visibility updates, wrapped source positions,
+and rejection of a concurrent document change. These use a simulated VS Code host;
+they do not constitute a visible webview gesture test. The seven initial viewport
+regressions failed against the previous bundle before the fix.
+
+Windows VS Code 1.148.0 source integration passes the existing activation,
+annotation, undo/redo and conversion checks plus restoration of the first visible
+source row in long documents with word wrap off and on. Test documents and settings
+use disposable profiles. Restoration preserves the source row; sub-row pixel
+offsets and horizontal scroll positions are not exposed by the public API and
+are not claimed as preserved. If editing changes wrapping at the anchor, the
+nearest subsequent visual row is used. Earlier evidence is retained under
+`evidence/0.1.2/`. Linux, WSL and minimum-version coverage remain incomplete.
+
 ## 0.1.2 compact format update
 
 Fourteen unit tests and two Markdown-it rendering tests pass. New coverage includes

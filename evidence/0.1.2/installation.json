@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-29",
+  "profile": "Default",
+  "extension": "local.markdown-commenter",
+  "version": "0.1.2",
+  "releaseStatus": "Windows candidate; Linux, WSL and minimum-version gates remain incomplete",
+  "installedBundleMatchesBuild": true,
+  "bundleSha256": "A5C6BF1ED9E4ECBFE00D6C6DA85F197FA15F25E301870EBF76301CFE96A9762F",
+  "vsixSha256": "02d34abc1f3d49993d551ee14f78a654e5896c818ba6be2484a2602554784f77",
+  "normalWindowActivation": "Reloaded normal Default-profile window; Ctrl+Alt+J showed conversion for four v1 reviews; conversion succeeded, compact source decorations and light built-in preview colors/multiline note verified",
+  "change": "Compact v2 annotations and explicit file-wide undoable conversion",
+  "tests": [
+    "14 unit tests",
+    "2 renderer tests",
+    "Windows VS Code 1.148.0 source integration",
+    "Packaged installed-code integration including exact single undo/redo",
+    "VSIX contents and installed bundle hash"
+  ]
+}
