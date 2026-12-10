@@ -1,6 +1,6 @@
 {
-  "filename": "markdown-commenter-0.1.5.vsix",
-  "sha256": "1e4dc571254a488cbcdf69704ccf7e03c61d4c57e5545fc4a21585111d64eb3d",
+  "filename": "markdown-commenter-0.1.9.vsix",
+  "sha256": "e21b0d93b3418e5af723b676a008681b70f9512dd2aa4264e245e646264c0b45",
   "files": [
     "extension.vsixmanifest",
     "[Content_Types].xml",
@@ -10,7 +10,8 @@
     "extension/package.json",
     "extension/readme.md",
     "extension/THIRD_PARTY_NOTICES.md",
+    "extension/media/preview.css",
     "extension/out/extension.js",
-    "extension/media/preview.css"
+    "extension/out/parseWorker.js"
   ]
 }

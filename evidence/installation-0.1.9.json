@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-10",
+  "profile": "Default",
+  "extension": "local.markdown-commenter",
+  "version": "0.1.9",
+  "vsixSha256": "e21b0d93b3418e5af723b676a008681b70f9512dd2aa4264e245e646264c0b45",
+  "installedAndTestedBundleSha256": {
+    "extension.js": "1acc74c91d46fe4cb3f448107da9a3afa3d36e2270b29ae65df810ba9b642715",
+    "parseWorker.js": "095c2bb205631be86a445b048c3c012e0f6e2043d6a51ea3487249270c1b05f5"
+  }
+}

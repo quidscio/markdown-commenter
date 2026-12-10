@@ -2,7 +2,7 @@
   "name": "markdown-commenter",
   "displayName": "Markdown Review",
   "description": "Persistent inline Markdown highlights and review comments.",
-  "version": "0.1.5",
+  "version": "0.1.9",
   "publisher": "local",
   "private": true,
   "license": "MIT",

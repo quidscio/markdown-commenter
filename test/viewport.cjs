@@ -1,8 +1,19 @@
-const { test } = require("node:test");
+const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const { reviews } = require("../out/annotations");
+const subscriptions = [];
+afterEach(() => {
+  for (const s of subscriptions.splice(0)) s.dispose();
+});
+async function waitUntil(check) {
+  const deadline = Date.now() + 5000;
+  while (!check()) {
+    assert.ok(Date.now() < deadline, "Timed out waiting for analysis");
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 
 // Exercise the registered commands, menu, webview messages and document edits.
 // Model the viewport reset when VS Code refocuses a document or changes panes.
@@ -13,6 +24,8 @@ function host({
   topCharacter = 0,
   documentUri = "file:///viewport.md",
   initialText,
+  debug = false,
+  WorkerClass = require("node:worker_threads").Worker,
 } = {}) {
   class Position {
     constructor(line, character) {
@@ -35,6 +48,7 @@ function host({
   const visibility = new Set();
   const commands = new Map();
   const warnings = [];
+  const output = [];
   let hoverProvider;
   const closed = new Set();
   let text =
@@ -44,7 +58,11 @@ function host({
     );
   const original = text;
   const doc = {
-    uri: { scheme: documentUri.split(":")[0], toString: () => documentUri },
+    uri: {
+      scheme: documentUri.split(":")[0],
+      path: new URL(documentUri).pathname,
+      toString: () => documentUri,
+    },
     languageId: "markdown",
     version: 1,
     isClosed: false,
@@ -111,7 +129,10 @@ function host({
   const window = {
     activeTextEditor: editor,
     visibleTextEditors: [editor],
-    createOutputChannel: () => disposable,
+    createOutputChannel: () => ({
+      ...disposable,
+      appendLine: (line) => output.push(line),
+    }),
     createTextEditorDecorationType: () => disposable,
     onDidChangeVisibleTextEditors: () => disposable,
     onDidChangeTextEditorVisibleRanges(listener) {
@@ -208,7 +229,9 @@ function host({
     workspace: {
       isTrusted: true,
       textDocuments: [doc],
-      getConfiguration: () => ({ get: (_, fallback) => fallback }),
+      getConfiguration: () => ({
+        get: (name, fallback) => (name === "debug" ? debug : fallback),
+      }),
       onDidChangeConfiguration: () => disposable,
       onDidCloseTextDocument(listener) {
         closed.add(listener);
@@ -257,28 +280,33 @@ function host({
     env: {},
   };
   const module = { exports: {} };
-  vm.runInNewContext(
-    fs.readFileSync(
-      process.env.REVIEW_BUNDLE || require.resolve("../out/extension"),
-      "utf8",
-    ),
-    {
-      module,
-      exports: module.exports,
-      require: (name) => (name === "vscode" ? vscode : require(name)),
-      performance,
-      Buffer,
-      setTimeout,
-      clearTimeout,
+  const bundlePath =
+    process.env.REVIEW_BUNDLE || require.resolve("../out/extension");
+  vm.runInNewContext(fs.readFileSync(bundlePath, "utf8"), {
+    module,
+    exports: module.exports,
+    __dirname: require("node:path").dirname(bundlePath),
+    require: (name) => {
+      if (name === "vscode") return vscode;
+      if (name === "node:worker_threads") return { Worker: WorkerClass };
+      return require(name);
     },
-  );
-  module.exports.activate({ subscriptions: [] });
+    performance,
+    Buffer,
+    setTimeout,
+    clearTimeout,
+  });
+  module.exports.activate({
+    subscriptions,
+    extension: { packageJSON: require("../package.json") },
+  });
   return {
     editor,
     doc,
     original,
     top,
     warnings,
+    output,
     changes,
     hover: (offset) => hoverProvider.provideHover(doc, doc.positionAt(offset)),
     close: () => {
@@ -292,6 +320,31 @@ function host({
     },
   };
 }
+
+test("log timestamps identify startup and the version and trigger of each lookup", async () => {
+  const quiet = host();
+  assert.equal(quiet.output.length, 1);
+  assert.match(
+    quiet.output[0],
+    /^\d{8}-\d{6} == Startup Markdown Review \d+\.\d+\.\d+ build=\d{4}-\d{2}-\d{2}/,
+  );
+  const h = host({ debug: true, initialText: "plain prose" });
+  assert.match(
+    h.output[1],
+    /^\d{8}-\d{6} __ Parse file="viewport.md" version=1 trigger=activation annotations=0 parseMs=\d+\.\d mode=scan outcome=current$/,
+  );
+  await h.editor.edit((builder) => {
+    const end = h.doc.positionAt(11);
+    builder.replace({ start: end, end }, "\n");
+  });
+  await waitUntil(() => h.output.length >= 3);
+  assert.match(
+    h.output[2],
+    /^\d{8}-\d{6} __ Parse file="viewport.md" version=2 trigger=document-change annotations=0 parseMs=\d+\.\d mode=scan outcome=current$/,
+  );
+  await h.hover(0);
+  assert.equal(h.output.length, 3);
+});
 
 for (const selection of [false, true]) {
   for (const viaMenu of [false, true]) {
@@ -352,8 +405,9 @@ test("the action menu preserves a top position inside a wrapped source line", as
 // decodes the query; CommandOpener then tries decodeURIComponent before JSON.
 // Confirmed in the locally installed VS Code 1.148.0 bundle and upstream:
 // https://github.com/microsoft/vscode/blob/main/src/vs/editor/browser/services/openerService.ts
-function hoverArgument(h, action) {
-  const value = h.hover(h.doc.getText().indexOf("<mark") + 2).contents[0].value;
+async function hoverArgument(h, action) {
+  const value = (await h.hover(h.doc.getText().indexOf("<mark") + 2))
+    .contents[0].value;
   const match = new RegExp(
     `command:markdownReview\\.${action}\\?([^\\s)]+)`,
   ).exec(value);
@@ -369,6 +423,82 @@ function hoverArgument(h, action) {
 }
 const hoverFixture =
   '<mark data-rmh2="1234abcd">words</mark><span data-rmh2="1234abcd"> [RMH: note]</span>';
+test("editing during an in-flight parse drops obsolete hovers and analyzes only the latest queued version", async () => {
+  const h = host({ initialText: hoverFixture, debug: true });
+  const obsolete = [];
+  for (let i = 0; i < 12; i++) {
+    obsolete.push(h.hover(3));
+    const end = h.doc.positionAt(h.doc.getText().length);
+    await h.editor.edit((b) => b.replace({ start: end, end }, "x"));
+  }
+  assert.ok((await Promise.all(obsolete)).every((item) => item === undefined));
+  const current = await h.hover(3);
+  assert.match(current.contents[0].value, /removeBoth/);
+  const lines = h.output.filter((line) => line.includes("mode=worker"));
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /version=1 .*outcome=superseded/);
+  assert.match(lines[1], /version=13 .*outcome=current/);
+  await h.run("editComment", await hoverArgument(h, "editComment"));
+  assert.equal(
+    h.output.filter((line) => line.includes("version=13 ")).length,
+    1,
+  );
+});
+test("a burst of edits refreshes the final version after typing pauses", async () => {
+  const h = host({ initialText: hoverFixture, debug: true });
+  await h.hover(3);
+  for (let i = 0; i < 8; i++) {
+    const end = h.doc.positionAt(h.doc.getText().length);
+    await h.editor.edit((b) => b.replace({ start: end, end }, "x"));
+  }
+  await waitUntil(() =>
+    h.output.some(
+      (line) => line.includes("version=9 ") && line.includes("mode=worker"),
+    ),
+  );
+  assert.equal(
+    h.output.filter((line) => line.includes("trigger=document-change")).length,
+    1,
+  );
+});
+test("closing during analysis retires pending hovers", async () => {
+  const h = host({ initialText: hoverFixture, debug: true });
+  const pending = h.hover(3);
+  h.close();
+  assert.equal(await pending, undefined);
+});
+test("a failed worker rejects the lookup and the next request starts a fresh worker", async () => {
+  let attempts = 0;
+  class WorkerClass extends require("node:events").EventEmitter {
+    constructor(...args) {
+      super();
+      if (++attempts > 1)
+        return new (require("node:worker_threads").Worker)(...args);
+    }
+    postMessage() {
+      queueMicrotask(() => {
+        this.emit("error", new Error("Worker test failure"));
+        this.emit("exit", 1);
+      });
+    }
+  }
+  const h = host({ initialText: hoverFixture, debug: true, WorkerClass });
+  assert.equal(await h.hover(3), undefined);
+  assert.match(h.output.join("\n"), /\*\* Parse .*Worker test failure/);
+  assert.match((await h.hover(3)).contents[0].value, /removeBoth/);
+  assert.equal(attempts, 2);
+});
+test("editing while a remove command awaits the worker preserves the review", async () => {
+  const h = host({ initialText: hoverFixture });
+  const p = h.doc.positionAt(3);
+  h.editor.selection = new h.editor.selection.constructor(p, p);
+  const remove = h.run("removeBoth");
+  const end = h.doc.positionAt(hoverFixture.length);
+  await h.editor.edit((b) => b.replace({ start: end, end }, " outside"));
+  await remove;
+  assert.equal(h.doc.getText(), hoverFixture + " outside");
+  assert.match(h.warnings.join("\n"), /Document changed/);
+});
 for (const documentUri of [
   "file:///c%3A/reviews/note.md",
   "file:///c%3A/review%20notes/%E6%96%87%23%2520.md",
@@ -381,7 +511,7 @@ for (const documentUri of [
         documentUri,
         initialText: "Before " + hoverFixture + " after",
       });
-      const args = hoverArgument(h, action);
+      const args = await hoverArgument(h, action);
       // The active caret is unrelated to the hovered review.
       h.editor.selection = {
         start: h.doc.positionAt(0),
@@ -404,7 +534,7 @@ test("hover Edit uses the same decoded target and preserves the annotation ID", 
     documentUri: "file:///c%3A/notes.md",
     initialText: hoverFixture,
   });
-  await h.run("editComment", hoverArgument(h, "editComment"));
+  await h.run("editComment", await hoverArgument(h, "editComment"));
   assert.equal(h.warnings.length, 0, h.warnings.join("\n"));
   const review = reviews(h.doc.getText())[0];
   assert.equal(review.comment.note, "Review note\nsecond line");
@@ -416,7 +546,7 @@ test("hover links carry only a token; supplied URI cannot redirect the action", 
     documentUri: "file:///c%3A/notes.md",
     initialText: hoverFixture,
   });
-  const args = hoverArgument(h, "removeBoth");
+  const args = await hoverArgument(h, "removeBoth");
   assert.deepEqual(Object.keys(args), ["hoverToken"]);
   await h.run("removeBoth", { ...args, uri: "file:///wrong.md" });
   assert.equal(h.warnings.length, 0);
@@ -439,7 +569,7 @@ test("expired and malformed hover tokens never fall back to the current caret", 
 
 test("closed document retires a token and leaves source intact", async () => {
   const h = host({ initialText: hoverFixture });
-  const args = hoverArgument(h, "removeBoth");
+  const args = await hoverArgument(h, "removeBoth");
   h.close();
   await h.run("removeBoth", args);
   assert.equal(h.doc.getText(), hoverFixture);
@@ -452,7 +582,7 @@ test("decoded hover token follows outside edits but rejects changes to the revie
       documentUri: "file:///c%3A/notes.md",
       initialText: "Before " + hoverFixture,
     });
-    const args = hoverArgument(h, "removeBoth");
+    const args = await hoverArgument(h, "removeBoth");
     const offset = overlaps ? h.doc.getText().indexOf("words") : 0;
     const pos = h.doc.positionAt(offset);
     await h.editor.edit((b) => b.replace({ start: pos, end: pos }, "new "));

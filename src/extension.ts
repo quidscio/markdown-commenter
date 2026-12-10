@@ -1,17 +1,19 @@
 import * as v from "vscode";
 import { randomUUID } from "node:crypto";
-import { reviewActions } from "./actions";
+import { join, posix } from "node:path";
+import { platform } from "node:process";
+import { actionsForSelection } from "./actions";
+import { AnalysisQueue, Superseded } from "./analysisQueue";
 import { preserveViewport } from "./viewport";
 import { HoverTargets } from "./hoverTargets";
 import {
-  reviews,
-  validateSelection,
+  validateAnalyzedSelection,
   wrap,
   comment,
   removal,
   Review,
   encode,
-  compactConversion,
+  convertReviews,
 } from "./annotations";
 const names = [
   "showActions",
@@ -25,6 +27,14 @@ const names = [
   "removeBoth",
   "navigateReviews",
 ];
+declare const MARKDOWN_REVIEW_BUILD_DATE: string;
+function localTimestamp(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-` +
+    `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  );
+}
 function enabled(d: v.TextDocument) {
   return (
     v.workspace.isTrusted &&
@@ -37,6 +47,9 @@ function enabled(d: v.TextDocument) {
 export function activate(ctx: v.ExtensionContext) {
   const output = v.window.createOutputChannel("Markdown Review");
   ctx.subscriptions.push(output);
+  output.appendLine(
+    `${localTimestamp(new Date())} == Startup Markdown Review ${ctx.extension.packageJSON.version} build=${MARKDOWN_REVIEW_BUILD_DATE} vscode=${v.version} host=${v.env.remoteName || platform}`,
+  );
   const marks = v.window.createTextEditorDecorationType({
     backgroundColor: new v.ThemeColor("editor.findMatchHighlightBackground"),
     border: "1px solid",
@@ -46,29 +59,39 @@ export function activate(ctx: v.ExtensionContext) {
     color: new v.ThemeColor("editorWarning.foreground"),
     after: { contentText: " 💬" },
   });
-  const cache = new Map<string, { version: number; items: Review[] }>();
   const hoverTargets = new HoverTargets();
-  const get = (d: v.TextDocument) => {
-    const key = d.uri.toString(),
-      old = cache.get(key);
-    if (old?.version === d.version) return old.items;
-    const started = performance.now();
-    const items = reviews(d.getText());
-    if (
-      v.workspace.getConfiguration("markdownReview", d.uri).get("debug", false)
-    ) {
-      output.appendLine(
-        `VS Code ${v.version}; host=${v.env.remoteName || process.platform}; annotations=${items.length}; parseMs=${(performance.now() - started).toFixed(1)}`,
-      );
-    }
-    cache.set(key, { version: d.version, items });
-    return items;
-  };
+  const analysis = new AnalysisQueue(
+    join(__dirname, "parseWorker.js"),
+    (job, mode, result, ms, stale) => {
+      if (
+        !(result instanceof Error) &&
+        !v.workspace
+          .getConfiguration("markdownReview", job.doc.uri)
+          .get("debug", false)
+      )
+        return;
+      const label = `file=${JSON.stringify(posix.basename(job.doc.uri.path))} version=${job.version} trigger=${job.trigger}`;
+      const timestamp = localTimestamp(new Date(job.startedAt));
+      if (result instanceof Error)
+        output.appendLine(
+          `${timestamp} ** Parse ${label} mode=${mode} failed=${JSON.stringify(result.message)}`,
+        );
+      else
+        output.appendLine(
+          `${timestamp} __ Parse ${label} annotations=${result.items.length} parseMs=${ms.toFixed(1)} mode=${mode} outcome=${stale ? "superseded" : "current"}`,
+        );
+    },
+  );
+  const timers = new Map<v.TextDocument, ReturnType<typeof setTimeout>>();
+  function cancelTimer(d: v.TextDocument) {
+    clearTimeout(timers.get(d));
+    timers.delete(d);
+  }
   const range = (d: v.TextDocument, a: number, b: number) =>
     new v.Range(d.positionAt(a), d.positionAt(b));
-  const refresh = () => {
+  const paint = (d: v.TextDocument, rs: Review[]) => {
     for (const e of v.window.visibleTextEditors) {
-      const rs = enabled(e.document) ? get(e.document) : [];
+      if (e.document !== d) continue;
       e.setDecorations(
         marks,
         rs
@@ -85,21 +108,64 @@ export function activate(ctx: v.ExtensionContext) {
       );
     }
   };
+  function refreshDocument(d: v.TextDocument, trigger: string) {
+    cancelTimer(d);
+    if (!v.window.visibleTextEditors.some((e) => e.document === d)) return;
+    if (!enabled(d)) {
+      analysis.invalidate(d, true);
+      paint(d, []);
+      return;
+    }
+    const update = () => {
+      timers.delete(d);
+      if (
+        d.isClosed ||
+        !v.window.visibleTextEditors.some((e) => e.document === d)
+      )
+        return;
+      const version = d.version;
+      void analysis.request(d, trigger).then(
+        (result) => {
+          if (!d.isClosed && d.version === version && enabled(d))
+            paint(d, result.items);
+        },
+        () => {
+          /* Superseded requests have no result to paint. Failures are logged by the queue. */
+        },
+      );
+    };
+    if (trigger === "document-change") timers.set(d, setTimeout(update, 180));
+    else update();
+  }
+  function refresh(trigger: string) {
+    for (const d of new Set(v.window.visibleTextEditors.map((e) => e.document)))
+      refreshDocument(d, trigger);
+  }
   ctx.subscriptions.push(
     marks,
     notes,
+    {
+      dispose() {
+        for (const timer of timers.values()) clearTimeout(timer);
+        timers.clear();
+        analysis.dispose();
+      },
+    },
     v.workspace.onDidChangeTextDocument((event) => {
+      if (!event.contentChanges.length) return;
       hoverTargets.change(
         event.document.uri.toString(),
         event.document.version,
         event.contentChanges,
       );
-      refresh();
+      analysis.invalidate(event.document);
+      refreshDocument(event.document, "document-change");
     }),
-    v.window.onDidChangeVisibleTextEditors(refresh),
-    v.workspace.onDidChangeConfiguration(refresh),
+    v.window.onDidChangeVisibleTextEditors(() => refresh("visible-editors")),
+    v.workspace.onDidChangeConfiguration(() => refresh("configuration")),
     v.workspace.onDidCloseTextDocument((d) => {
-      cache.delete(d.uri.toString());
+      cancelTimer(d);
+      analysis.invalidate(d, true);
       hoverTargets.close(d.uri.toString());
     }),
   );
@@ -175,6 +241,15 @@ export function activate(ctx: v.ExtensionContext) {
         if (e?.document !== d) e = await v.window.showTextDocument(d);
         let start = target.start!;
         if (isHover) {
+          const hoverVersion = d.version;
+          const indexed = await analysis.request(d, name);
+          if (
+            d.version !== hoverVersion ||
+            d.isClosed ||
+            !enabled(d) ||
+            v.window.activeTextEditor !== e
+          )
+            throw new Superseded();
           const tracked = hoverTargets.resolve(
             target.hoverToken!,
             uri,
@@ -185,7 +260,7 @@ export function activate(ctx: v.ExtensionContext) {
           // a code fence or attach another component to the review.
           if (
             !tracked ||
-            !get(d).some(
+            !indexed.items.some(
               (r) => r.start === tracked.start && r.end === tracked.end,
             )
           )
@@ -203,15 +278,31 @@ export function activate(ctx: v.ExtensionContext) {
         );
       const editor = e,
         d = e.document,
-        text = d.getText(),
         version = d.version;
+      const captured = editor.selection;
+      const needsSelection = [
+        "showActions",
+        "addComment",
+        "highlightSelection",
+        "highlightAndComment",
+      ].includes(name);
+      const indexed = await analysis.request(d, name, needsSelection);
+      if (d.isClosed || d.version !== version || !enabled(d))
+        throw new Superseded();
+      if (
+        v.window.activeTextEditor !== editor ||
+        !editor.selection.start.isEqual(captured.start) ||
+        !editor.selection.end.isEqual(captured.end)
+      )
+        throw Error("Selection changed; retry the review action.");
+      const text = d.getText();
       if (name === "showActions") {
         if (editor.selections.length !== 1)
           throw Error("Use a single caret or selection.");
         const selection = editor.selection;
         const top = editor.visibleRanges[0]?.start;
-        const items = reviewActions(
-          text,
+        const items = actionsForSelection(
+          indexed,
           d.offsetAt(selection.start),
           d.offsetAt(selection.end),
         );
@@ -237,7 +328,9 @@ export function activate(ctx: v.ExtensionContext) {
         return;
       }
       if (name === "navigateReviews") {
-        const list = get(d).filter((r) => !r.highlight?.legacy || r.comment);
+        const list = indexed.items.filter(
+          (r) => !r.highlight?.legacy || r.comment,
+        );
         if (!list.length) {
           void v.window.showInformationMessage(
             "No supported reviews found in this file. Select plain text and press Ctrl+Alt+J to add a comment.",
@@ -292,7 +385,7 @@ export function activate(ctx: v.ExtensionContext) {
             b = d.offsetAt(editor.selection.end);
           let edits: { start: number; end: number; text: string }[] = [];
           if (name === "convertToCompact") {
-            const conversion = compactConversion(text);
+            const conversion = convertReviews(text, indexed.items);
             if (!conversion.count) {
               void v.window.showInformationMessage(
                 "No version 1 reviews to convert. Compact reviews and legacy snippets are unchanged.",
@@ -311,7 +404,7 @@ export function activate(ctx: v.ExtensionContext) {
               throw Error("Use Highlight and Comment for a selection.");
             if (name !== "addComment" && a === b)
               throw Error("Select a phrase first.");
-            validateSelection(text, a, b);
+            validateAnalyzedSelection(indexed, a, b);
             const note =
               name === "highlightSelection" ? undefined : await input("");
             if (name !== "highlightSelection" && note === undefined) return;
@@ -332,7 +425,9 @@ export function activate(ctx: v.ExtensionContext) {
               },
             ];
           } else {
-            const matches = get(d).filter((r) => a >= r.start && a < r.end);
+            const matches = indexed.items.filter(
+              (r) => a >= r.start && a < r.end,
+            );
             if (matches.length !== 1)
               throw Error(
                 "No existing review was found at the caret. Press Ctrl+Alt+J to add a comment or choose Find Reviews in This File.",
@@ -390,7 +485,6 @@ export function activate(ctx: v.ExtensionContext) {
             throw Error(
               "The document could not be edited. Check whether it is read-only.",
             );
-          refresh();
         },
         viewportTop,
       );
@@ -408,10 +502,23 @@ export function activate(ctx: v.ExtensionContext) {
     );
   ctx.subscriptions.push(
     v.languages.registerHoverProvider("markdown", {
-      provideHover(d, p) {
+      async provideHover(d, p, token) {
         if (!enabled(d)) return;
-        const r = get(d).find(
-          (r) => d.offsetAt(p) >= r.start && d.offsetAt(p) < r.end,
+        const version = d.version;
+        const indexed = await analysis
+          .request(d, "hover")
+          .catch(() => undefined);
+        if (
+          !indexed ||
+          token?.isCancellationRequested ||
+          d.isClosed ||
+          d.version !== version ||
+          !enabled(d)
+        )
+          return;
+        const offset = d.offsetAt(p);
+        const r = indexed.items.find(
+          (r) => offset >= r.start && offset < r.end,
         );
         if (!r || (r.highlight?.legacy && !r.comment)) return;
         const md = new v.MarkdownString();
@@ -439,5 +546,5 @@ export function activate(ctx: v.ExtensionContext) {
       },
     }),
   );
-  refresh();
+  refresh("activation");
 }

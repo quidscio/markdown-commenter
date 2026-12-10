@@ -50,6 +50,15 @@ test("code and comments do not become reviews", () => {
   ])
     assert.equal(reviews(s).length, 0, s);
 });
+test("review detection accepts mixed-case and multiline tags on their own", () => {
+  const highlight = reviews("Text <MaRk>passage</mArK>.");
+  assert.equal(highlight.length, 1);
+  assert.equal(highlight[0].highlight.legacy, true);
+  const note = reviews('Text <SPAN\ndata-rmh2="01234567"> [RMH: note]</span>.');
+  assert.equal(note.length, 1);
+  assert.equal(note[0].comment.note, "note");
+  assert.deepEqual(reviews("Plain text with <sub>other HTML</sub>."), []);
+});
 test("selection boundaries reject code, links and cross blocks", () => {
   for (const [s, a, b] of [
     ["`code`", 1, 3],
@@ -85,6 +94,40 @@ test("future versions and malformed markup untouched", () => {
 });
 
 const { reviewActions } = require("../out/actions");
+test("plain prose remains reviewable after links, code and unclosed path placeholders", () => {
+  const prefix =
+    "See [log](<C:/two words/log.md>) and <https://example.org>.\n\n" +
+    "Use logs/<case-id>/output. Ignore `<script>` in this example.\n\n";
+  const text = prefix + "adff";
+  assert.deepEqual(
+    reviewActions(text, prefix.length, text.length).map((x) => x.command),
+    ["highlightAndComment", "highlightSelection", "navigateReviews"],
+  );
+  assert.ok(
+    reviewActions(text, prefix.length + 1, prefix.length + 1).some(
+      (x) => x.command === "addComment",
+    ),
+  );
+  const annotated = prefix + wrap("adff", "note");
+  const found = reviews(annotated);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].comment.note, "note");
+  assert.equal(remove(annotated, found[0]), text);
+});
+test("real HTML protects its content while Markdown code examples cannot close it", () => {
+  for (const text of [
+    "pre <sub>example `</sub>` protected</sub>",
+    "<div>\n\nprotected\n\n</div>",
+    "path/<case-id>/protected",
+  ]) {
+    const start = text.indexOf("protected");
+    assert.throws(() => validateSelection(text, start, start + 9));
+    assert.equal(
+      reviews(text.replace("protected", wrap("protected", "note"))).length,
+      0,
+    );
+  }
+});
 test("action menu exposes Add at caret and Add with highlight for selection", () => {
   assert.deepEqual(
     reviewActions("plain words", 2, 2).map((x) => x.command),

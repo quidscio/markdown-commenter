@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-10",
+  "version": "0.1.8",
+  "profile": "Default",
+  "installedBundleMatchesTestedPackage": true,
+  "vsixSha256": "f10d0cfa43a6300fc4f0f987a67bc162a43d253b82b0b28f5be28bbf60430660",
+  "bundleSha256": "883dbb9b1ee569ed8e1dc776ce376302587d7f92c374b56ef335a7d3c2e8674b",
+  "unitAndCommandTestsPassed": 49,
+  "previewTestsPassed": 2,
+  "packagedCommandTestsPassed": 26,
+  "regressionsBeforeFix": "Both new regression tests failed on 0.1.7; the reconstructed four-character selection returned Find Reviews only.",
+  "reconstructedSelection": {
+    "selected": "adff",
+    "line": 23194,
+    "menuCommand": "markdownReview.showActions",
+    "action": "highlightAndComment",
+    "highlightAndNoteVerified": true,
+    "exactRemoval": true,
+    "simulatedHost": true
+  },
+  "liveEditor": {
+    "version": "1.150.0",
+    "notePaneOpenedAtCaret": true,
+    "exactSelectedWordRun": "Incomplete. The selection and test-buffer contents changed while the isolated window was running. Selection-specific menu, submission and exact removal were verified using the packaged command in a simulated host.",
+    "currentWindow": "Activation requires reloading the existing VS Code window."
+  }
+}

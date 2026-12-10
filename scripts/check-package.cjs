@@ -7,6 +7,7 @@ const zip = new (require("adm-zip"))(filename),
 for (const n of [
   "package.json",
   "out/extension.js",
+  "out/parseWorker.js",
   "media/preview.css",
   "README.md",
   "COMPATIBILITY.md",

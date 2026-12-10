@@ -75,35 +75,110 @@ function walk(n: any, f: (n: any) => void) {
   f(n);
   for (const c of n.children || []) walk(c, f);
 }
-export function reviews(text: string): Review[] {
-  const ast = tree(text),
-    htmlRanges: { start: number; end: number }[] = [];
-  walk(ast, (n) => {
-    if (n.type === "html")
-      htmlRanges.push({
-        start: n.position.start.offset,
-        end: n.position.end.offset,
+function visitHtmlElements(
+  text: string,
+  ast: any,
+  visit: (node: any, end: number, nested: boolean, closed: boolean) => void,
+) {
+  const ranges: { start: number; end: number; blockEnd: number }[] = [];
+  function collect(node: any, blockEnd: number) {
+    if (["paragraph", "heading", "tableCell"].includes(node.type))
+      blockEnd = node.position.end.offset;
+    if (node.type === "html") {
+      ranges.push({
+        start: node.position.start.offset,
+        end: node.position.end.offset,
+        blockEnd,
       });
+    }
+    for (const child of node.children || []) collect(child, blockEnd);
+  }
+  collect(ast, text.length);
+  if (!ranges.length) return;
+
+  // Only Markdown HTML tokens can introduce tags. Replacing other '<'s
+  // one-for-one preserves UTF-16 offsets for parse5 and VS Code edits.
+  let i = 0;
+  const tokens = new Map<number, (typeof ranges)[number]>();
+  const html = text.replace(/</g, (match, offset: number) => {
+    while (i < ranges.length && ranges[i].end <= offset) i++;
+    const range = ranges[i];
+    if (!range || offset < range.start) return " ";
+    tokens.set(offset, range);
+    return match;
   });
-  const allowed = (a: number, b: number) =>
-    htmlRanges.some((r) => a >= r.start && b <= r.end);
-  const fragment: any = parseFragment(text, { sourceCodeLocationInfo: true });
+  function scan(node: any, parentEnd: number) {
+    const loc = node.sourceCodeLocation;
+    const opening = loc?.startTag && tokens.get(loc.startTag.startOffset);
+    if (node.tagName && opening && loc.startTag.endOffset <= opening.end) {
+      const closing = loc.endTag && tokens.get(loc.endTag.startOffset);
+      const closed = !!closing && loc.endTag.endOffset <= closing.end;
+      // Unclosed inline markup belongs to its Markdown block. parse5 can
+      // otherwise extend a path placeholder such as <case-id> to EOF.
+      const end = closed
+        ? loc.endOffset
+        : Math.min(loc.endOffset, opening.blockEnd);
+      visit(node, end, loc.startOffset < parentEnd, closed);
+      parentEnd = Math.max(parentEnd, end);
+    }
+    for (const child of node.childNodes || []) scan(child, parentEnd);
+  }
+  scan(parseFragment(html, { sourceCodeLocationInfo: true }), 0);
+}
+export function mayHaveReviews(text: string) {
+  return /<(?:mark|span)\b/i.test(text);
+}
+
+export type DocumentAnalysis = {
+  items: Review[];
+  selection?: {
+    containers: Uint32Array;
+    excluded: Uint32Array;
+    formatting: Uint32Array;
+  };
+};
+
+export function analyzeDocument(text: string) {
+  const ast = tree(text);
+  const containers: number[] = [],
+    excluded: number[] = [],
+    formatting: number[] = [];
+  walk(ast, (n) => {
+    if (!n.position) return;
+    const a = n.position.start.offset,
+      b = n.position.end.offset;
+    switch (n.type) {
+      case "paragraph":
+      case "tableCell":
+        containers.push(a, b);
+        break;
+      case "code":
+      case "inlineCode":
+      case "html":
+      case "image":
+      case "imageReference":
+      case "definition":
+        excluded.push(a, b);
+        break;
+      case "link":
+      case "linkReference":
+      case "emphasis":
+      case "strong":
+      case "delete":
+        formatting.push(a, b);
+        break;
+    }
+  });
+  if (!text.length) containers.push(0, 0);
   const parts: Part[] = [];
-  function scan(n: any, blocked = false) {
+  visitHtmlElements(text, ast, (n, end, nested, closed) => {
+    excluded.push(n.sourceCodeLocation.startOffset, end);
+    if (nested || !["mark", "span"].includes(n.tagName)) return;
     const loc = n.sourceCodeLocation;
     const attrs = Object.fromEntries(
       (n.attrs || []).map((a: any) => [a.name, a.value]),
     );
-    const candidate = ["mark", "span"].includes(n.tagName);
-    let owned = false;
-    if (
-      !blocked &&
-      candidate &&
-      loc?.startTag &&
-      loc?.endTag &&
-      allowed(loc.startTag.startOffset, loc.startTag.endOffset) &&
-      allowed(loc.endTag.startOffset, loc.endTag.endOffset)
-    ) {
+    if (closed) {
       const raw = text.slice(loc.startTag.endOffset, loc.endTag.startOffset),
         version = attrs["data-rmh-version"];
       const compact = attrs["data-rmh2"] !== undefined;
@@ -161,13 +236,9 @@ export function reviews(text: string): Review[] {
           format: compact ? 2 : legacy ? 0 : 1,
           separator: compact ? compactBody?.[1] || "" : legacy ? "" : " ",
         });
-        owned = true;
       }
     }
-    for (const c of n.childNodes || [])
-      scan(c, blocked || !!n.tagName || owned);
-  }
-  scan(fragment);
+  });
   parts.sort((a, b) => a.start - b.start);
   const result: Review[] = [];
   for (let i = 0; i < parts.length; i++) {
@@ -190,60 +261,47 @@ export function reviews(text: string): Review[] {
       if (paired) i++;
     } else result.push({ start: p.start, end: p.end, comment: p });
   }
-  return result;
-}
-export function validateSelection(text: string, start: number, end: number) {
-  const ast = tree(text);
-  let container = false;
-  let bad = false;
-  const html: any = parseFragment(text, { sourceCodeLocationInfo: true });
-  const checkHtml = (n: any) => {
-    const l = n.sourceCodeLocation;
-    if (
-      n.tagName &&
-      l &&
-      (start === end
-        ? start > l.startOffset && start < l.endOffset
-        : start < l.endOffset && end > l.startOffset)
-    )
-      bad = true;
-    for (const c of n.childNodes || []) checkHtml(c);
+  return {
+    items: result,
+    selection: {
+      containers: Uint32Array.from(containers),
+      excluded: Uint32Array.from(excluded),
+      formatting: Uint32Array.from(formatting),
+    },
   };
-  checkHtml(html);
-  walk(ast, (n) => {
-    const a = n.position?.start.offset,
-      b = n.position?.end.offset;
-    if (a === undefined) return;
-    if (["paragraph", "tableCell"].includes(n.type) && start >= a && end <= b)
-      container = true;
-    const intersects =
-      start === end ? start > a && start < b : start < b && end > a;
-    if (
-      intersects &&
-      [
-        "code",
-        "inlineCode",
-        "html",
-        "image",
-        "imageReference",
-        "definition",
-      ].includes(n.type)
-    )
-      bad = true;
-    if (
-      intersects &&
-      ["link", "linkReference", "emphasis", "strong", "delete"].includes(
-        n.type,
-      ) &&
-      !(start <= a && end >= b)
-    )
-      bad = true;
-  });
-  if (text.length === 0 && start === 0 && end === 0) container = true;
+}
+export function reviews(text: string): Review[] {
+  return mayHaveReviews(text) ? analyzeDocument(text).items : [];
+}
+
+export function validateSelection(text: string, start: number, end: number) {
+  validateAnalyzedSelection(analyzeDocument(text), start, end);
+}
+
+function someRange(
+  ranges: Uint32Array,
+  matches: (a: number, b: number) => boolean,
+) {
+  for (let i = 0; i < ranges.length; i += 2)
+    if (matches(ranges[i], ranges[i + 1])) return true;
+  return false;
+}
+export function validateAnalyzedSelection(
+  analysis: DocumentAnalysis,
+  start: number,
+  end: number,
+) {
+  const { selection, items } = analysis;
+  const intersects = (a: number, b: number) => start < b && end > a;
   if (
-    !container ||
-    bad ||
-    reviews(text).some((r) => start < r.end && end > r.start)
+    !selection ||
+    !someRange(selection.containers, (a, b) => start >= a && end <= b) ||
+    someRange(selection.excluded, intersects) ||
+    someRange(
+      selection.formatting,
+      (a, b) => intersects(a, b) && !(start <= a && end >= b),
+    ) ||
+    items.some((r) => intersects(r.start, r.end))
   )
     throw Error(
       "Choose plain prose or complete inline formatting within one paragraph or table cell.",
@@ -264,10 +322,13 @@ export function removal(text: string, r: Review, kind: string) {
 
 /** Explicit migration of recognized v1 occurrences only; never reformat prose. */
 export function compactConversion(text: string) {
+  return convertReviews(text, reviews(text));
+}
+export function convertReviews(text: string, items: Review[]) {
   const edits: { start: number; end: number; text: string }[] = [];
   let count = 0,
     reserved = text;
-  for (const r of reviews(text)) {
+  for (const r of items) {
     if ((r.highlight || r.comment)?.format !== 1) continue;
     const id = compactId(reserved);
     reserved += id;

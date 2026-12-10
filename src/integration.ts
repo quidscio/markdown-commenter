@@ -117,7 +117,7 @@ export async function run() {
     );
   }
   const fileDirectory = fs.mkdtempSync(
-    path.join(process.cwd(), ".test-runtime", "hover-file-"),
+    path.join(__dirname, "..", ".test-runtime", "hover-file-"),
   );
   const filePath = path.join(fileDirectory, "review note # percent%25.md");
   fs.writeFileSync(filePath, fixtures[0]);
@@ -317,7 +317,7 @@ export async function run() {
     wrappedEditor.visibleRanges[0]?.start.isEqual(wrappedTop),
     "Wrapped source row stays at the top after editing",
   );
-  fs.mkdirSync("evidence", { recursive: true });
+  fs.mkdirSync(path.dirname(process.env.REVIEW_RESULT!), { recursive: true });
   fs.writeFileSync(
     process.env.REVIEW_RESULT!,
     JSON.stringify(

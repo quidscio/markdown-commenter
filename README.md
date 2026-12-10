@@ -1,6 +1,6 @@
 # Markdown Review
 
-Private VS Code extension `local.markdown-commenter`, version 0.1.5.
+Private VS Code extension `local.markdown-commenter`, version 0.1.9.
 Press **Ctrl+Alt+J** once to open the **Markdown Review** action menu.
 
 - With text selected, choose **Add Comment and Highlight**.
@@ -30,13 +30,24 @@ cross-block selections and unrelated HTML contents are rejected. Settings:
 to true. Author changes affect newly added notes. Documents must be trusted.
 The multiline note input preserves selection; a changed document cancels Apply.
 
+To investigate typing delays, enable `markdownReview.debug` and open
+**Output > Markdown Review**. Each `Parse` line starts with the lookup's local
+start time and identifies the file, document version, trigger and analysis
+duration. For annotated files, `mode=worker` measures parsing on a background
+thread. Editing can continue while it runs. Highlight refresh waits for a
+180 ms pause in edits. Newer versions replace pending work.
+`outcome=superseded` means an edit or document closure invalidated a running
+result. Hover and review commands can request the current version immediately.
+A command issued after a change may wait for its analysis. The startup line
+identifies the active extension version after a window reload.
+
 ## Installation
 
 Select VS Code's Default profile, use **Extensions: Install from VSIX...**, and
 select the versioned VSIX in this folder. Reload if requested. Equivalent:
 
 ```powershell
-code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.5.vsix"
+code --profile "Default" --install-extension "C:\q\arc\projects\vscode\markdown-commenter\markdown-commenter-0.1.9.vsix"
 code --profile "Default" --list-extensions --show-versions | Select-String '^local\.markdown-commenter@'
 ```
 

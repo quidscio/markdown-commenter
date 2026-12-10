@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-10",
+  "host": "Windows, Intel Core i9-13900H",
+  "setup": "Isolated VS Code desktop and profile per run. A disposable Markdown editor used a copy of readme_rmh_v4_1.md with one saved review, a prose line and four ordered items. The harness invoked markdown.extension.onEnterKey, observed document versions and parser logs, and checked the final list numbering.",
+  "limits": "One run per scenario and version on this machine. Command return times exclude physical keyboard dispatch and paint. The timer sampled the extension host every 10 ms until the final parse completed. The busy run used 0.1.9 only.",
+  "baseline": {
+    "mode": "baseline",
+    "vscode": "1.150.0",
+    "rows": [
+      {
+        "name": "one prose Enter",
+        "versions": [
+          2
+        ],
+        "commandMs": 1579.8,
+        "maxHostTimerGapMs": 1182.3,
+        "ticks": 19,
+        "lookups": [
+          {
+            "version": 2,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1135.3
+          }
+        ]
+      },
+      {
+        "name": "three prose Enters",
+        "versions": [
+          3,
+          4,
+          5
+        ],
+        "commandMs": 3591.3,
+        "maxHostTimerGapMs": 1175.6,
+        "ticks": 7,
+        "lookups": [
+          {
+            "version": 3,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 980.6
+          },
+          {
+            "version": 4,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 997.1
+          },
+          {
+            "version": 5,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1023.1
+          }
+        ]
+      },
+      {
+        "name": "one numbered-list Enter",
+        "versions": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "commandMs": 5110.8,
+        "maxHostTimerGapMs": 1330.3,
+        "ticks": 6,
+        "lookups": [
+          {
+            "version": 6,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1065.8
+          },
+          {
+            "version": 7,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1025.2
+          },
+          {
+            "version": 8,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 955.2
+          },
+          {
+            "version": 9,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1098.1
+          }
+        ]
+      }
+    ],
+    "extension": "0.1.8",
+    "markdownAllInOne": "3.6.3",
+    "savedBytes": 1157872,
+    "sha256": "78b7bc0f285b4d4fb9d7c2c82aab9fbbf7e7572571043e6eab462b6b127cadc6",
+    "annotationCount": 1
+  },
+  "worker": {
+    "mode": "worker",
+    "vscode": "1.150.0",
+    "rows": [
+      {
+        "name": "one prose Enter",
+        "versions": [
+          2
+        ],
+        "commandMs": 325.6,
+        "maxHostTimerGapMs": 189.4,
+        "ticks": 90,
+        "lookups": [
+          {
+            "version": 2,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1071.1,
+            "mode": "worker",
+            "outcome": "current"
+          }
+        ]
+      },
+      {
+        "name": "three prose Enters",
+        "versions": [
+          3,
+          4,
+          5
+        ],
+        "commandMs": 84.7,
+        "maxHostTimerGapMs": 172.8,
+        "ticks": 77,
+        "lookups": [
+          {
+            "version": 5,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 1050.2,
+            "mode": "worker",
+            "outcome": "current"
+          }
+        ]
+      },
+      {
+        "name": "one numbered-list Enter",
+        "versions": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "commandMs": 70.1,
+        "maxHostTimerGapMs": 182,
+        "ticks": 72,
+        "lookups": [
+          {
+            "version": 9,
+            "trigger": "document-change",
+            "annotations": 1,
+            "parseMs": 999.2,
+            "mode": "worker",
+            "outcome": "current"
+          }
+        ]
+      }
+    ],
+    "extension": "0.1.9",
+    "markdownAllInOne": "3.6.3",
+    "savedBytes": 1157872,
+    "sha256": "78b7bc0f285b4d4fb9d7c2c82aab9fbbf7e7572571043e6eab462b6b127cadc6",
+    "annotationCount": 1
+  },
+  "duringActiveParse": {
+    "parsingVersion": 2,
+    "individual": [
+      219.2,
+      209.6,
+      33.3,
+      30.6,
+      29.1,
+      28.9,
+      25.5,
+      30.3,
+      192.6,
+      34
+    ],
+    "tenCommandsMs": 833.1,
+    "lookups": [
+      {
+        "version": 2,
+        "trigger": "document-change",
+        "annotations": 1,
+        "parseMs": 1140.5,
+        "mode": "worker",
+        "outcome": "superseded"
+      },
+      {
+        "version": 12,
+        "trigger": "document-change",
+        "annotations": 1,
+        "parseMs": 1119.7,
+        "mode": "worker",
+        "outcome": "current"
+      }
+    ]
+  },
+  "realEditorIntegration": {
+    "passed": true,
+    "version": "1.150.0",
+    "checks": [
+      "activation",
+      "10 commands",
+      "highlight",
+      "undo",
+      "redo",
+      "removeBoth",
+      "unsaved text preservation",
+      "context-menu URI argument regression",
+      "file-backed hover with escaped filename, URI parsing and command-opener decoding",
+      "real hover command links survive unrelated edits for v1, v2 and legacy; caret parity and one-step undo",
+      "hover targets survive editor switches and distinguish copied occurrences; changed, deleted and code-fenced targets are rejected",
+      "independent owned and legacy removal with undo/redo",
+      "built-in Ctrl+Alt+J prefix conflict audit",
+      "v1 compact conversion, exact single undo/redo, and unchanged legacy snippets",
+      "top visible source position retained after an annotation edit in a long document",
+      "top wrapped row retained with word wrap enabled in a long document"
+    ]
+  }
+}

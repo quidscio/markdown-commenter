@@ -1,4 +1,8 @@
-import { reviews, validateSelection } from "./annotations";
+import {
+  analyzeDocument,
+  DocumentAnalysis,
+  validateAnalyzedSelection,
+} from "./annotations";
 export type ReviewAction = {
   label: string;
   command: string;
@@ -9,8 +13,15 @@ export function reviewActions(
   start: number,
   end: number,
 ): ReviewAction[] {
+  return actionsForSelection(analyzeDocument(text), start, end);
+}
+export function actionsForSelection(
+  analysis: DocumentAnalysis,
+  start: number,
+  end: number,
+): ReviewAction[] {
   const items: ReviewAction[] = [];
-  const matches = reviews(text).filter(
+  const matches = analysis.items.filter(
     (r) => start >= r.start && start < r.end,
   );
   const current = matches.length === 1 ? matches[0] : undefined;
@@ -46,7 +57,7 @@ export function reviewActions(
     });
   if (!current) {
     try {
-      validateSelection(text, start, end);
+      validateAnalyzedSelection(analysis, start, end);
       if (start === end)
         items.push({
           label: "Add Comment",
@@ -71,7 +82,7 @@ export function reviewActions(
     command: "navigateReviews",
     description: "Locate an existing comment or highlight",
   });
-  const old = reviews(text).filter(
+  const old = analysis.items.filter(
     (r) => (r.highlight || r.comment)?.format === 1,
   ).length;
   if (old)

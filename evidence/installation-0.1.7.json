@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-10",
+  "version": "0.1.7",
+  "profile": "Default",
+  "installedBundleMatchesTestedPackage": true,
+  "vsixSha256": "f28c7fb895a60a3772b2a32ed4c301ca622f355bad9de8b3d98f33d823c274c3",
+  "bundleSha256": "ca858c49acd0dda7bc7d1a7fa8259d21509407d840efdae736c02d013caba73a",
+  "regressionScenarioOnPriorVersion": {
+    "vscode": "1.150.0",
+    "review": "0.1.6",
+    "markdown": "3.6.3",
+    "rows": [
+      {
+        "name": "one Enter in prose",
+        "version": 1,
+        "endVersion": 2,
+        "changes": [
+          {
+            "version": 2,
+            "changes": 1
+          }
+        ],
+        "samples": [
+          {
+            "n": 1,
+            "ms": 1050.6
+          }
+        ],
+        "commandMs": 1142
+      },
+      {
+        "name": "three Enter commands in prose",
+        "version": 2,
+        "endVersion": 5,
+        "changes": [
+          {
+            "version": 3,
+            "changes": 1
+          },
+          {
+            "version": 4,
+            "changes": 1
+          },
+          {
+            "version": 5,
+            "changes": 1
+          }
+        ],
+        "samples": [
+          {
+            "n": 1,
+            "ms": 1050.9
+          },
+          {
+            "n": 1,
+            "ms": 1013.2
+          },
+          {
+            "n": 1,
+            "ms": 1041.4
+          }
+        ],
+        "commandMs": 3285.9
+      },
+      {
+        "name": "one Enter after first of four numbered items",
+        "version": 5,
+        "endVersion": 9,
+        "changes": [
+          {
+            "version": 6,
+            "changes": 1
+          },
+          {
+            "version": 7,
+            "changes": 1
+          },
+          {
+            "version": 8,
+            "changes": 1
+          },
+          {
+            "version": 9,
+            "changes": 1
+          }
+        ],
+        "samples": [
+          {
+            "n": 1,
+            "ms": 1102
+          },
+          {
+            "n": 1,
+            "ms": 1018.9
+          },
+          {
+            "n": 1,
+            "ms": 971.7
+          },
+          {
+            "n": 1,
+            "ms": 1080.5
+          }
+        ],
+        "commandMs": 5119.1
+      }
+    ]
+  },
+  "installedBuildSmokeTest": {
+    "vscode": "1.150.0",
+    "versions": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "startup": "20261210-083435 == Startup Markdown Review 0.1.7 build=2026-12-10 vscode=1.150.0 host=win32",
+    "lines": [
+      "20261210-083435 __ Parse file=\"Untitled-1\" version=2 trigger=document-change annotations=1 parseMs=1.2",
+      "20261210-083435 __ Parse file=\"Untitled-1\" version=3 trigger=document-change annotations=1 parseMs=0.8",
+      "20261210-083435 __ Parse file=\"Untitled-1\" version=4 trigger=document-change annotations=1 parseMs=1.6",
+      "20261210-083435 __ Parse file=\"Untitled-1\" version=5 trigger=document-change annotations=1 parseMs=0.8"
+    ]
+  },
+  "method": "Isolated Windows VS Code extension hosts invoked markdown.extension.onEnterKey. The 0.1.6 timing used an in-memory copy of the large file. The 0.1.7 logging check used a short numbered list and independently observed document version changes.",
+  "limits": "Command invocation excludes physical keyboard and display timing. Actual 0.1.7 activation in the user's existing window depends on reload."
+}

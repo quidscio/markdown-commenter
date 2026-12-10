@@ -1,0 +1,10 @@
+{
+  "version": "0.1.5",
+  "passed": true,
+  "node": "v22.14.0",
+  "platform": "win32",
+  "passedTests": 25,
+  "vsixSha256": "1e4dc571254a488cbcdf69704ccf7e03c61d4c57e5545fc4a21585111d64eb3d",
+  "coverage": "Packaged production commands and hover links in a simulated VS Code host, including command-opener decoding",
+  "limits": "No editor process, real UI click, or real extension-host integration in this run"
+}

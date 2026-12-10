@@ -10,6 +10,10 @@ const dir = path.join(root, ".test-runtime", `packaged-headless-${version}`);
 fs.mkdirSync(dir, { recursive: true });
 const bundle = path.join(dir, "extension.cjs");
 fs.writeFileSync(bundle, zip.readFile("extension/out/extension.js"));
+fs.writeFileSync(
+  path.join(dir, "parseWorker.js"),
+  zip.readFile("extension/out/parseWorker.js"),
+);
 const result = spawnSync(process.execPath, ["--test", "test/viewport.cjs"], {
   cwd: root,
   env: { ...process.env, REVIEW_BUNDLE: bundle },

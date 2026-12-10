@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 let notices =
-  "# Third-party notices\n\nRuntime dependencies are bundled into out/extension.js. Their license texts follow.\n";
+  "# Third-party notices\n\nRuntime dependencies are bundled with the extension and its parser worker. Their license texts follow.\n";
 for (const [directory, info] of Object.entries(lock.packages)) {
   if (!directory || info.dev) continue;
   const manifest = JSON.parse(

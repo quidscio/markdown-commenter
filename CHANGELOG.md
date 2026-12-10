@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.9 - 2026-12-10
+
+Analyze annotated Markdown on a background worker. Consecutive edits share
+one pending refresh per document. Highlights, hovers and review actions use
+the same versioned result. The Output channel identifies superseded results
+and reports worker parse time.
+
+## 0.1.8 - 2026-12-10
+
+Restore Add and Highlight actions in prose after angle-bracket links, tag
+examples in code or inline path placeholders such as `<case-id>`. Review
+discovery and selection validation now use the same Markdown-aware HTML
+boundaries, including when locating a review for editing or removal.
+
+## 0.1.7 - 2026-12-10
+
+Timestamp the Markdown Review Output channel in local time. The startup line
+identifies the active extension build. Debug lookup lines identify the file,
+document version, trigger, annotation count and elapsed time.
+
+## 0.1.6 - 2026-12-10
+
+Skip Markdown and HTML parsing during annotation lookup when a document has
+no possible opening `mark` or `span` tag. This removes a typing delay in large
+Markdown files without review markup.
+
 ## 0.1.5 - 2026-12-01
 
 Fix file-backed hover actions incorrectly reporting that an open document was

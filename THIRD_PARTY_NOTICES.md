@@ -1,6 +1,6 @@
 # Third-party notices
 
-Runtime dependencies are bundled into out/extension.js. Their license texts follow.
+Runtime dependencies are bundled with the extension and its parser worker. Their license texts follow.
 
 ## @types/debug 4.1.13
 
